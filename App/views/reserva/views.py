@@ -102,6 +102,9 @@ class GestionReservasListView(ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['titulo'] = 'Gestión de Reservas'
+
+
+        
         context['ultima_actualizacion'] = timezone.localtime(timezone.now())
         
         stats = Reserva.objects.aggregate(

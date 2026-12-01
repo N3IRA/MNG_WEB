@@ -121,9 +121,20 @@ class PaqueteForm(ModelForm):
         return imagen
 
     def clean_nombre(self):
-        nombre = str(self.cleaned_data.get('nombre', '')).strip()
+        nombre = re.sub(r'\s+', ' ', str(self.cleaned_data.get('nombre', '')).strip())
         if not re.search(r'[a-zA-ZáéíóúÁÉÍÓÚñÑ]', nombre):
             raise ValidationError("El nombre del paquete debe contener texto y no solo números.")
+
+        nombre_normalizado = nombre.casefold()
+        duplicados = Paquete.objects.all()
+        if self.instance.pk:
+            duplicados = duplicados.exclude(pk=self.instance.pk)
+
+        for paquete_existente in duplicados:
+            nombre_existente = re.sub(r'\s+', ' ', str(paquete_existente.nombre or '').strip()).casefold()
+            if nombre_existente == nombre_normalizado:
+                raise ValidationError("Ya existe un paquete turístico con este nombre. Utiliza un nombre diferente.")
+
         return nombre
 
     def clean_descripcion(self):
