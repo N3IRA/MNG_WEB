@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+import threading
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 import logging
@@ -128,12 +129,11 @@ class GestionReservasListView(ListView):
 
 
 @method_decorator(requiere_administrador, name='dispatch')
-class CrearReservaAdminView(SuccessMessageMixin, CreateView):
+class CrearReservaAdminView(CreateView):
     model = Reserva
     form_class = ReservaForm
     template_name = 'admin/reserva/agregar_reserva.html'
     success_url = reverse_lazy('gestion_reservas')
-    success_message = "¡La reserva ha sido creada con éxito!"
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -260,6 +260,7 @@ class CrearReservaAdminView(SuccessMessageMixin, CreateView):
             except Exception as e:
                 logger.error(f"Error enviando correo de reserva creada (admin): {e}")
 
+        messages.success(self.request, f"Reserva #{self.object.id} para '{self.object.paquete.nombre}' creada con éxito.", extra_tags='reserva')
         return response
 
 
@@ -388,6 +389,7 @@ class EditarReservaAdminView(UpdateView):
                     except Exception as e:
                         print(f"Error enviando correo de actualización de reserva: {e}")
                 
+        messages.success(self.request, f"Reserva #{reserva.id} para '{reserva.paquete.nombre}' actualizada exitosamente.", extra_tags='reserva')
         return response
 
 @method_decorator(requiere_administrador, name='dispatch')
@@ -415,6 +417,7 @@ class EliminarReservaAdminView(DeleteView):
                 prioridad="alta"
             )
 
+        messages.success(self.request, f"La reserva #{reserva_id} fue eliminada exitosamente.", extra_tags='reserva')
         return super().form_valid(form)
 
 
@@ -610,7 +613,8 @@ def cancelar_reserva_usuario(request, reserva_id=None, pk=None):
 
         messages.success(
             request,
-            f"La reserva #{reserva.id} ha sido cancelada exitosamente sin ninguna penalidad."
+            f"La reserva #{reserva.id} ha sido cancelada exitosamente sin ninguna penalidad.",
+            extra_tags='reserva'
         )
         return redirect('mis_cancelaciones')
 
@@ -729,7 +733,7 @@ def cancelar_reserva_usuario(request, reserva_id=None, pk=None):
         })
         return response
 
-    messages.success(request, f"Tu solicitud de cancelación para la reserva #{reserva.id} fue enviada para revisión administrativa.")
+    messages.success(request, f"Tu solicitud de cancelación para la reserva #{reserva.id} fue enviada para revisión administrativa.", extra_tags='reserva')
     return redirect('mis_cancelaciones')
 
 @login_required(login_url='login')
@@ -831,6 +835,7 @@ def comprobante_multiple(request):
 
 @login_required
 @solo_turistas_requerido
+@login_required(login_url='login')
 def guardar_reserva(request, paquete_id):
     if request.method == 'POST':
         paquete = get_object_or_404(Paquete, id=paquete_id)
@@ -975,15 +980,15 @@ def guardar_reserva(request, paquete_id):
             url_mis_reservas=url_mis_reservas
         )
         
-        correo_enviado = enviar_correo_html_monagua(
-            asunto, mensaje_texto, request.user.email, html_bonito)
+        # Enviar correo de confirmación en hilo en segundo plano para redirección inmediata
+        threading.Thread(
+            target=enviar_correo_html_monagua,
+            args=(asunto, mensaje_texto, request.user.email, html_bonito),
+            daemon=True
+        ).start()
 
-        if correo_enviado:
-            messages.success(
-                request, "¡Tu reserva ha sido creada exitosamente! Se ha enviado una confirmación a tu correo.")
-        else:
-            messages.success(
-                request, "¡Tu reserva ha sido registrada con éxito en el sistema!")
+        messages.success(
+            request, "¡Tu reserva ha sido creada exitosamente! Se ha enviado una confirmación a tu correo.", extra_tags='reserva')
         return redirect('mis_reservas_usuario')
 
     return redirect('reservas')
@@ -1147,6 +1152,10 @@ def editar_cancelacion_admin(request, reserva_id):
     monto_reembolso_automatico = politica['reembolso']
 
     if request.method == 'POST':
+        if reserva.estado_cancelacion == 'aprobada':
+            messages.warning(request, "Esta cancelación ya fue aprobada formalmente y no puede ser modificada.")
+            return redirect('editar_cancelacion_admin', reserva_id=reserva.id)
+
         estado = request.POST.get('estado_cancelacion')
         motivo_resolucion = (request.POST.get('motivo_resolucion_cancelacion') or '').strip()
         estado_reembolso = (request.POST.get('estado_reembolso') or '').strip()
@@ -1375,6 +1384,10 @@ def registrar_reembolso_admin(request, reembolso_id):
     )
 
     if request.method == 'POST':
+        if reembolso.estado == 'completado':
+            messages.warning(request, "Este reembolso ya fue completado y su comprobante bancario no puede ser modificado.")
+            return redirect('listar_reembolsos_admin')
+
         if 'imagen_comprobante' in request.FILES:
             valido, err = validar_archivo_subido(request.FILES['imagen_comprobante'], validar_comprobante_pago)
             if not valido:
@@ -1514,7 +1527,7 @@ def modificar_personas_reserva(request, reserva_id):
             realizado_por_admin=False
         )
 
-    messages.success(request, 'La cantidad de personas fue modificada correctamente.')
+    messages.success(request, 'La cantidad de personas fue modificada correctamente.', extra_tags='reserva')
     return redirect('mis_reservas_usuario')
 
 
@@ -1662,7 +1675,8 @@ def reducir_personas_reserva_pagada(request, reserva_id):
 
     messages.success(
         request,
-        f"Reserva actualizada a {adultos} adulto(s) y {menores} menor(es). Se liberaron {cupos_liberados} cupo(s) y se generó la Nota de Crédito {nota_credito.codigo}. {detalle_dinero}"
+        f"Reserva actualizada a {adultos} adulto(s) y {menores} menor(es). Se liberaron {cupos_liberados} cupo(s) y se generó la Nota de Crédito {nota_credito.codigo}. {detalle_dinero}",
+        extra_tags='reserva'
     )
     return redirect('mis_reservas_usuario')
 

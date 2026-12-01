@@ -4,7 +4,7 @@ from django.contrib import messages
 from django.db.models import Sum, Q
 from django.utils import timezone
 from App.models import Pago, Reserva, Usuario
-from App.utils import crear_notificacion_sistema, notificar_administradores
+from App.utils import crear_notificacion_sistema, notificar_administradores, registrar_bitacora
 from django.utils import timezone
 from App.models import Usuario
 from App.forms.pago.forms import ComprobantePagoForm
@@ -53,6 +53,22 @@ def enviar_comprobante(request):
             pago.metodo_pago = metodo or 'Transferencia Bancaria'
             pago.save()
 
+            # Registrar en Bitácora del sistema
+            registrar_bitacora(
+                usuario=request.user,
+                accion='INSERT',
+                modulo='Comprobantes de Pago',
+                registro_id=pago.id,
+                pago=pago,
+                reserva=reserva,
+                descripcion=(
+                    f"El usuario @{request.user.username} envió comprobante de pago #{pago.id} "
+                    f"para {'la penalidad' if es_penalidad else 'la reserva'} #{reserva.id} "
+                    f"('{reserva.paquete.nombre}') por COP ${pago.monto:,.0f} vía {pago.banco_origen} (Ref: {pago.referencia})."
+                ),
+                ip_origen=request.META.get('REMOTE_ADDR'),
+            )
+
             # Notificar al turista
             crear_notificacion_sistema(
                 usuario=request.user,
@@ -81,7 +97,7 @@ def enviar_comprobante(request):
                     prioridad="alta"
                 )
 
-            messages.success(request, "¡Tu comprobante de pago ha sido enviado exitosamente y será revisado en breve!")
+            messages.success(request, "¡Tu comprobante de pago ha sido enviado exitosamente y será revisado en breve!", extra_tags='comprobante')
             return redirect('mis_comprobantes')
         else:
             errores_txt = [str(err[0]) for err in form.errors.values()]
@@ -126,6 +142,7 @@ def enviar_comprobante(request):
         'form': form,
         'reservas_elegibles': reservas_elegibles,
         'selected_reserva_id': selected_reserva_id,
+        'selected_reserva': selected_reserva,
         'selected_tipo': selected_tipo,
         'total_pendientes': total_pendientes,
         'total_aprobados': total_aprobados,

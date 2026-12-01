@@ -20,7 +20,7 @@
       href="{% static 'css/librerias/fuente_poppins.css' %}"
     />
 
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}" />
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=2.6" />
     <link rel="stylesheet" href="{% static 'css/sidebar.css' %}?v=2.0" />
     <style>
       /* Estados de Alta Visibilidad: Activa / Activo / Confirmada (#198754) */
@@ -130,13 +130,9 @@
         function initTooltips() {
           if (typeof bootstrap === "undefined") return;
           var tooltipTriggerList = [].slice.call(
-            document.querySelectorAll(
-              '[data-bs-toggle="tooltip"], [title]:not([title=""])',
-            ),
+            document.querySelectorAll('[data-bs-toggle="tooltip"]')
           );
           tooltipTriggerList.forEach(function (el) {
-            var toggle = el.getAttribute("data-bs-toggle");
-            if (toggle && toggle !== "tooltip") return;
             try {
               if (!bootstrap.Tooltip.getInstance(el)) {
                 new bootstrap.Tooltip(el, {
@@ -176,5 +172,6 @@
         });
       })();
     </script>
+    {% include 'partials/modal_confirmacion.html' %}
   </body>
 </html>
