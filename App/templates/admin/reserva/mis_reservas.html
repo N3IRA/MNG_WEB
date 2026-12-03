@@ -279,9 +279,10 @@
                                                     <button type="button" class="btn-close btn-sm" onclick="document.getElementById('reducir-panel-{{ reserva.id }}').classList.add('d-none');" aria-label="Cerrar"></button>
                                                 </div>
 
-                                                <div class="alert {% if politica.tramo == 'gratuito' %}alert-success{% elif politica.tramo == 'penalidad_parcial' %}alert-warning{% else %}alert-danger{% endif %} rounded-3 py-2 px-3 small mb-3">
+                                                <div class="alert {% if politica.tramo == 'favorable' %}alert-success{% elif politica.tramo == 'parcial_5_15' or politica.tramo == 'parcial_2_4' %}alert-warning{% else %}alert-danger{% endif %} rounded-3 py-2 px-3 small mb-3">
                                                     <i class="bi bi-info-circle-fill me-1"></i>
-                                                    <strong>Política de anticipación vigente:</strong> {{ politica.descripcion }}
+                                                    <strong>Términos y Condiciones aplicables ({{ politica.texto_anticipacion }}):</strong> {{ politica.descripcion }}
+                                                    <a href="{% url 'terminos' %}#cancelaciones" class="alert-link ms-1">Ver política completa</a>
                                                 </div>
 
                                                 <form method="POST" action="{% url 'reducir_personas_reserva_pagada' reserva.id %}">

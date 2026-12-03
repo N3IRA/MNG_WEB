@@ -109,6 +109,9 @@
         </div>
     </div>
 
+    <!-- Referencia oficial de Términos y Condiciones de Reembolso -->
+    {% include "partials/politicas_cancelacion.html" with modo='cancelacion' %}
+
     <!-- Barra de Búsqueda y Filtros -->
     <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
         <div class="card-body p-3">
@@ -223,8 +226,11 @@
 
                         <!-- Desglose Financiero -->
                         <td class="py-3 text-center small">
-                            <div class="text-muted">Total pagado: <span class="fw-semibold text-dark">COP ${{ r.monto_total_reserva|floatformat:0|intcomma }}</span></div>
-                            <div class="text-danger">Penalidad: <span class="fw-semibold">COP ${{ r.penalidad_aplicada|floatformat:0|intcomma }}</span></div>
+                            <div class="text-muted">Base pagada: <span class="fw-semibold text-dark">COP ${{ r.monto_total_reserva|floatformat:0|intcomma }}</span></div>
+                            <div class="text-danger">Penalidad ({{ r.porcentaje_penalidad|floatformat:0 }}%): <span class="fw-semibold">COP ${{ r.penalidad_aplicada|floatformat:0|intcomma }}</span></div>
+                            <span class="badge {{ r.politica_badge_class }} rounded-pill px-2 py-1 mt-1" style="font-size: 0.7rem;">
+                                {{ r.politica_tramo_label }}
+                            </span>
                         </td>
 
                         <!-- Monto a Devolver -->
@@ -232,6 +238,7 @@
                             <h6 class="fw-bold text-success mb-0">
                                 COP ${{ r.monto_reembolsado|floatformat:0|intcomma }}
                             </h6>
+                            <small class="text-success fw-semibold d-block" style="font-size: 0.72rem;">({{ r.porcentaje_reembolso|floatformat:0 }}% según Términos)</small>
                             {% if r.banco_destino %}
                                 <small class="text-muted d-block" style="font-size: 0.75rem;">Destino: {{ r.banco_destino }}</small>
                             {% endif %}

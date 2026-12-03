@@ -31,6 +31,9 @@
         </div>
     </div>
 
+    <!-- Políticas oficiales de cancelación y reembolso (Términos y Condiciones) -->
+    {% include "partials/politicas_cancelacion.html" with modo='cancelacion' %}
+
     <!-- Resumen de Métricas -->
     <div class="row g-3 mb-4">
         <div class="col-12 col-md-6">
@@ -105,16 +108,21 @@
                         <!-- Desglose de Montos -->
                         <div class="col-12 col-md-4">
                             <div class="border rounded-3 p-3 bg-light">
+                                <div class="mb-2">
+                                    <span class="badge {{ item.politica_badge_class }} rounded-pill px-2.5 py-1" style="font-size: 0.72rem;">
+                                        <i class="bi bi-file-earmark-check me-1"></i>{{ item.politica_tramo_label }}
+                                    </span>
+                                </div>
                                 <div class="d-flex justify-content-between align-items-center small mb-1">
-                                    <span class="text-muted">Total pagado:</span>
+                                    <span class="text-muted">Base pagada:</span>
                                     <span class="fw-semibold text-dark">COP ${{ item.monto_total_reserva|floatformat:0|intcomma }}</span>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center small mb-1">
-                                    <span class="text-muted">Penalidad retenida:</span>
+                                    <span class="text-muted">Penalidad retenida ({{ item.porcentaje_penalidad|floatformat:0 }}%):</span>
                                     <span class="text-danger fw-semibold">COP ${{ item.penalidad_aplicada|floatformat:0|intcomma }}</span>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                                    <strong class="text-dark">Monto Reembolsado:</strong>
+                                    <strong class="text-dark">Monto Reembolsado ({{ item.porcentaje_reembolso|floatformat:0 }}%):</strong>
                                     <h5 class="fw-bold text-success mb-0">COP ${{ item.monto_reembolsado|floatformat:0|intcomma }}</h5>
                                 </div>
                             </div>

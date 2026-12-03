@@ -894,7 +894,7 @@ class Reserva(models.Model):
         return f"Reserva #{self.id} - {cliente} - {nombre_paquete}"
 
     def puede_modificar_personas(self):
-        """Indica si todavía se pueden modificar pasajeros antes de iniciar el pago."""
+        """Indica si todavía se pueden modificar pasajeros antes de iniciar el pago (al menos 2 días calendario / 48 h antes)."""
         if self.estado_reserva == 'cancelada' or not self.fecha_inicio:
             return False
 
@@ -902,11 +902,8 @@ class Reserva(models.Model):
         if pago is not None:
             return False
 
-        inicio_viaje = timezone.make_aware(
-            datetime.combine(self.fecha_inicio, time.min),
-            timezone.get_current_timezone()
-        )
-        return inicio_viaje - timezone.now() >= timedelta(hours=48)
+        dias_restantes = (self.fecha_inicio - timezone.localdate()).days
+        return dias_restantes >= 2
 
     def puede_reducir_personas_pagada(self):
         """Indica si la reserva ya fue pagada (aprobada) y admite reducción parcial de cupos."""
@@ -921,58 +918,112 @@ class Reserva(models.Model):
         if total_personas <= 1:
             return False
 
+        return self.fecha_inicio > timezone.localdate()
+
+    def obtener_tramo_terminos(self, ahora=None):
+        """
+        Fuente única de verdad de los Términos y Condiciones oficiales de Monagua
+        (/terminos-y-condiciones/#cancelaciones), calculados con los días calendario
+        entre la fecha de solicitud y la fecha de inicio del tour:
+        - Más de 15 días calendario (> 15): 90% reembolso / 10% penalidad (Favorable).
+        - Entre 5 y 15 días calendario (5 a 15): 50% reembolso / 50% penalidad (Parcial).
+        - Entre 2 y 4 días calendario / 48 a 96 h (2 a 4): 50% reembolso / 50% penalidad (Parcial).
+        - Menos de 2 días calendario / 48 h (< 2): 0% reembolso / 100% penalidad (Sin reembolso - No-Show).
+        """
+        ahora = ahora or timezone.now()
+        fecha_solicitud = timezone.localdate(ahora) if timezone.is_aware(ahora) else ahora.date()
+
+        if not self.fecha_inicio:
+            return {
+                'tramo': 'sin_fecha',
+                'porcentaje_reembolso': Decimal('100'),
+                'porcentaje_penalidad': Decimal('0'),
+                'dias_restantes': 0,
+                'horas_restantes': 0.0,
+                'badge_class': 'bg-success',
+                'etiqueta': 'Sin fecha programada',
+                'descripcion': 'Reserva sin fecha de inicio programada: sin penalidad (0%).',
+                'texto_anticipacion': 'Sin fecha programada',
+            }
+
+        dias_restantes = (self.fecha_inicio - fecha_solicitud).days
         inicio_viaje = timezone.make_aware(
             datetime.combine(self.fecha_inicio, time.min),
             timezone.get_current_timezone()
         )
-        return inicio_viaje > timezone.now()
+        ahora_aware = ahora if timezone.is_aware(ahora) else timezone.make_aware(ahora, timezone.get_current_timezone())
+        horas_restantes = max(round((inicio_viaje - ahora_aware).total_seconds() / 3600.0, 1), 0.0)
+        dias_mostrar = max(0, dias_restantes)
+        texto_anticipacion = f"{dias_mostrar} día{'s' if dias_mostrar != 1 else ''} calendario antes del tour"
+
+        if dias_restantes > 15:
+            return {
+                'tramo': 'favorable',
+                'porcentaje_reembolso': Decimal('90'),
+                'porcentaje_penalidad': Decimal('10'),
+                'dias_restantes': dias_mostrar,
+                'horas_restantes': horas_restantes,
+                'badge_class': 'bg-success',
+                'etiqueta': 'Más de 15 días — Favorable',
+                'descripcion': 'Política Favorable (Más de 15 días calendario antes del tour): Reembolso del 90% / Penalidad del 10%.',
+                'texto_anticipacion': texto_anticipacion,
+            }
+        if dias_restantes >= 5:
+            return {
+                'tramo': 'parcial_5_15',
+                'porcentaje_reembolso': Decimal('50'),
+                'porcentaje_penalidad': Decimal('50'),
+                'dias_restantes': dias_mostrar,
+                'horas_restantes': horas_restantes,
+                'badge_class': 'bg-warning text-dark',
+                'etiqueta': 'Entre 5 y 15 días — Parcial',
+                'descripcion': 'Política Parcial (Entre 5 y 15 días calendario antes del tour): Reembolso del 50% / Penalidad del 50%.',
+                'texto_anticipacion': texto_anticipacion,
+            }
+        if dias_restantes >= 2:
+            return {
+                'tramo': 'parcial_2_4',
+                'porcentaje_reembolso': Decimal('50'),
+                'porcentaje_penalidad': Decimal('50'),
+                'dias_restantes': dias_mostrar,
+                'horas_restantes': horas_restantes,
+                'badge_class': 'bg-warning text-dark',
+                'etiqueta': 'Entre 2 y 4 días (48 a 96 h) — Parcial',
+                'descripcion': 'Política Parcial (Entre 2 y 4 días calendario / 48 a 96 horas antes del tour): Reembolso del 50% / Penalidad del 50%.',
+                'texto_anticipacion': texto_anticipacion,
+            }
+        return {
+            'tramo': 'sin_reembolso',
+            'porcentaje_reembolso': Decimal('0'),
+            'porcentaje_penalidad': Decimal('100'),
+            'dias_restantes': dias_mostrar,
+            'horas_restantes': horas_restantes,
+            'badge_class': 'bg-danger',
+            'etiqueta': 'Menos de 2 días (48 h) — Sin reembolso (No-Show)',
+            'descripcion': 'Menos de 2 días calendario (48 horas) antes del tour: Sin reembolso (No-Show) / Penalidad del 100%.',
+            'texto_anticipacion': texto_anticipacion,
+        }
 
     def evaluar_politica_reduccion(self, ahora=None):
         """
-        Evalúa la política escalonada de anticipación para cancelación parcial:
-        - >= 48h antes del viaje: 100% devolución (0% penalidad)
-        - >= 24h y < 48h antes del viaje: 50% devolución (50% penalidad)
-        - < 24h antes del viaje: 0% devolución (100% penalidad por costos comprometidos)
+        Evalúa la política de devolución para cancelación parcial (reducción de personas)
+        aplicando estrictamente los Términos y Condiciones oficiales de Monagua:
+        - Más de 15 días calendario: 90% devolución / 10% penalidad.
+        - Entre 5 y 15 días calendario: 50% devolución / 50% penalidad.
+        - Entre 2 y 4 días calendario (48 a 96 h): 50% devolución / 50% penalidad.
+        - Menos de 2 días calendario (< 48 h): 0% devolución / 100% penalidad.
         """
-        ahora = ahora or timezone.now()
-        inicio_viaje = timezone.make_aware(
-            datetime.combine(self.fecha_inicio, time.min),
-            timezone.get_current_timezone()
-        )
-        horas_restantes = (inicio_viaje - ahora).total_seconds() / 3600.0
-
-        if horas_restantes >= 48:
-            return {
-                'tramo': 'gratuito',
-                'porcentaje_reembolso': Decimal('100'),
-                'porcentaje_penalidad': Decimal('0'),
-                'horas_restantes': round(horas_restantes, 1),
-                'descripcion': 'Plazo gratuito (+48h antes del tour): devolución del 100% correspondiente a las personas retiradas.',
-            }
-        if horas_restantes >= 24:
-            return {
-                'tramo': 'penalidad_parcial',
-                'porcentaje_reembolso': Decimal('50'),
-                'porcentaje_penalidad': Decimal('50'),
-                'horas_restantes': round(horas_restantes, 1),
-                'descripcion': 'Fuera del plazo gratuito (entre 24h y 48h antes): se aplica una penalidad del 50% y se devuelve el 50% correspondiente.',
-            }
-        return {
-            'tramo': 'ultimo_momento',
-            'porcentaje_reembolso': Decimal('0'),
-            'porcentaje_penalidad': Decimal('100'),
-            'horas_restantes': max(round(horas_restantes, 1), 0.0),
-            'descripcion': 'Último momento (menos de 24h antes del tour): no aplica reembolso debido a costos operativos ya comprometidos.',
-        }
+        return self.obtener_tramo_terminos(ahora=ahora)
 
     def evaluar_politica_cancelacion(self, ahora=None):
         """
-        Calcula automáticamente la penalidad y el reembolso según las políticas oficiales
-        de cancelación de Monagua:
+        Calcula automáticamente la penalidad y el reembolso según los Términos y Condiciones
+        oficiales de Monagua (/terminos-y-condiciones/#cancelaciones):
         - Reserva sin pago registrado: 0% penalidad ($0), 0% reembolso ($0).
-        - Más de 15 días antes del tour: 10% penalidad, 90% reembolso.
-        - Entre 48 horas y 15 días antes del tour: 50% penalidad, 50% reembolso.
-        - Menos de 48 horas antes del tour: 100% penalidad, 0% reembolso.
+        - Más de 15 días calendario antes del tour: 10% penalidad, 90% reembolso.
+        - Entre 5 y 15 días calendario antes del tour: 50% penalidad, 50% reembolso.
+        - Entre 2 y 4 días calendario (48 a 96 h) antes del tour: 50% penalidad, 50% reembolso.
+        - Menos de 2 días calendario (48 h) antes del tour: 100% penalidad, 0% reembolso (No-Show).
         """
         pago = getattr(self, 'pago', None)
         tiene_pago_valido = pago is not None and pago.estado_transaccion in ['pendiente', 'aprobado']
@@ -988,46 +1039,36 @@ class Reserva(models.Model):
                 'reembolso': Decimal('0.00'),
                 'horas_restantes': 0.0,
                 'dias_restantes': 0,
+                'etiqueta': 'Sin pago registrado',
                 'descripcion': 'Reserva sin pago registrado: Cancelación sin costo ni penalidad.',
                 'badge_class': 'bg-secondary',
                 'texto_anticipacion': 'Sin pago registrado'
             }
 
-        ahora = ahora or timezone.now()
-        inicio_viaje = timezone.make_aware(
-            datetime.combine(self.fecha_inicio, time.min),
-            timezone.get_current_timezone()
-        )
-        tiempo_restante = inicio_viaje - ahora
-        horas_restantes = tiempo_restante.total_seconds() / 3600.0
-        dias_restantes = max(0, tiempo_restante.days)
+        tramo_info = self.obtener_tramo_terminos(ahora=ahora)
 
         # Si ya se guardó una penalidad mayor a 0 calculada numéricamente al momento de la solicitud,
         # la respetamos para preservar la anticipación que tenía el turista al cancelar.
         if self.penalidad and self.penalidad > 0 and self.penalidad <= monto_pagado:
             penalidad = Decimal(self.penalidad)
             reembolso = max(Decimal('0.00'), monto_pagado - penalidad)
-            if monto_pagado > 0:
-                pct_penalidad = (penalidad / monto_pagado * Decimal('100')).quantize(Decimal('1'))
-            else:
-                pct_penalidad = Decimal('0')
+            pct_penalidad = (penalidad / monto_pagado * Decimal('100')).quantize(Decimal('1'))
             pct_reembolso = max(Decimal('0'), Decimal('100') - pct_penalidad)
 
-            if pct_penalidad == 0:
-                tramo = 'exonerado'
-                desc = 'Penalidad del 0%: Aplica reembolso total del 100%.'
-                badge = 'bg-success'
-            elif pct_penalidad <= 10:
+            if pct_penalidad <= 10:
                 tramo = 'favorable'
-                desc = f'Política Favorable (Más de 15 días): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
+                etiqueta = 'Más de 15 días — Favorable'
+                desc = f'Política Favorable (Más de 15 días calendario): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
                 badge = 'bg-success'
             elif pct_penalidad <= 50:
                 tramo = 'parcial'
-                desc = f'Política Parcial (Entre 48h y 15 días): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
+                etiqueta = 'Entre 2 y 15 días — Parcial'
+                desc = f'Política Parcial (Entre 2 y 15 días calendario): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
                 badge = 'bg-warning text-dark'
             else:
                 tramo = 'sin_reembolso'
-                desc = f'Penalidad del {pct_penalidad:.0f}%: Reembolso del {pct_reembolso:.0f}%.'
+                etiqueta = 'Menos de 2 días (48 h) — Sin reembolso (No-Show)'
+                desc = f'Penalidad total ({pct_penalidad:.0f}%): Sin reembolso ({pct_reembolso:.0f}%).'
                 badge = 'bg-danger'
 
             return {
@@ -1037,51 +1078,40 @@ class Reserva(models.Model):
                 'monto_pagado': monto_pagado,
                 'penalidad': penalidad,
                 'reembolso': reembolso,
-                'horas_restantes': round(horas_restantes, 1),
-                'dias_restantes': dias_restantes,
+                'horas_restantes': tramo_info['horas_restantes'],
+                'dias_restantes': tramo_info['dias_restantes'],
+                'etiqueta': etiqueta,
                 'descripcion': desc,
                 'badge_class': badge,
-                'texto_anticipacion': f"{dias_restantes} días ({round(horas_restantes, 1)} h) antes del tour"
+                'texto_anticipacion': tramo_info['texto_anticipacion']
             }
 
-        # Cálculo dinámico según anticipación
-        if tiempo_restante > timedelta(days=15):
-            pct_penalidad = Decimal('10')
-            pct_reembolso = Decimal('90')
-            penalidad = (monto_pagado * Decimal('0.10')).quantize(Decimal('1.00'))
-            reembolso = monto_pagado - penalidad
-            tramo = 'favorable'
-            desc = 'Política Favorable (Más de 15 días de anticipación): Reembolso del 90% / Penalidad del 10%.'
-            badge = 'bg-success'
-        elif tiempo_restante >= timedelta(hours=48):
-            pct_penalidad = Decimal('50')
-            pct_reembolso = Decimal('50')
-            penalidad = (monto_pagado * Decimal('0.50')).quantize(Decimal('1.00'))
-            reembolso = monto_pagado - penalidad
-            tramo = 'parcial'
-            desc = 'Política Parcial (Entre 48h y 15 días de anticipación): Reembolso del 50% / Penalidad del 50%.'
-            badge = 'bg-warning text-dark'
-        else:
-            pct_penalidad = Decimal('100')
-            pct_reembolso = Decimal('0')
+        # Cálculo dinámico oficial por días calendario según Términos y Condiciones
+        pct_penalidad = tramo_info['porcentaje_penalidad']
+        pct_reembolso = tramo_info['porcentaje_reembolso']
+        if pct_penalidad == 0:
+            penalidad = Decimal('0.00')
+            reembolso = monto_pagado
+        elif pct_penalidad >= 100:
             penalidad = monto_pagado
             reembolso = Decimal('0.00')
-            tramo = 'sin_reembolso'
-            desc = 'Menos de 48 horas de anticipación: Sin reembolso / Penalidad del 100% por costos operativos comprometidos.'
-            badge = 'bg-danger'
+        else:
+            penalidad = (monto_pagado * pct_penalidad / Decimal('100')).quantize(Decimal('1.00'))
+            reembolso = monto_pagado - penalidad
 
         return {
-            'tramo': tramo,
+            'tramo': tramo_info['tramo'],
             'porcentaje_penalidad': pct_penalidad,
             'porcentaje_reembolso': pct_reembolso,
             'monto_pagado': monto_pagado,
             'penalidad': penalidad,
             'reembolso': reembolso,
-            'horas_restantes': round(horas_restantes, 1),
-            'dias_restantes': dias_restantes,
-            'descripcion': desc,
-            'badge_class': badge,
-            'texto_anticipacion': f"{dias_restantes} días ({round(horas_restantes, 1)} h) antes del tour"
+            'horas_restantes': tramo_info['horas_restantes'],
+            'dias_restantes': tramo_info['dias_restantes'],
+            'etiqueta': tramo_info['etiqueta'],
+            'descripcion': tramo_info['descripcion'],
+            'badge_class': tramo_info['badge_class'],
+            'texto_anticipacion': tramo_info['texto_anticipacion']
         }
 
     def calcular_monto_para_personas(self, adultos, menores):
@@ -1133,15 +1163,12 @@ class Reserva(models.Model):
         return base_monto.quantize(Decimal('0.01'))
 
     def puede_cancelar_viaje(self):
-        """Indica si falta al menos 48 horas exactas para el inicio del viaje."""
+        """Indica si faltan al menos 2 días calendario (48 horas) para el inicio del viaje según Términos y Condiciones."""
         if self.estado_reserva == 'cancelada' or not self.fecha_inicio:
             return False
 
-        inicio_viaje = timezone.make_aware(
-            datetime.combine(self.fecha_inicio, time.min),
-            timezone.get_current_timezone()
-        )
-        return inicio_viaje - timezone.now() >= timedelta(hours=48)
+        dias_restantes = (self.fecha_inicio - timezone.localdate()).days
+        return dias_restantes >= 2
 
     def recalcular_monto(self):
         """Calcula el monto vigente usando la tarifa y promoción de la fecha de la reserva."""
@@ -1788,6 +1815,36 @@ class Reembolso(models.Model):
         verbose_name = 'Reembolso'
         verbose_name_plural = 'Reembolsos'
         ordering = ['-fecha_solicitud']
+
+    @property
+    def porcentaje_penalidad(self):
+        if not self.monto_total_reserva or self.monto_total_reserva <= 0:
+            return Decimal('0')
+        return (Decimal(self.penalidad_aplicada or 0) / Decimal(self.monto_total_reserva) * Decimal('100')).quantize(Decimal('1'))
+
+    @property
+    def porcentaje_reembolso(self):
+        if not self.monto_total_reserva or self.monto_total_reserva <= 0:
+            return Decimal('0')
+        return (Decimal(self.monto_reembolsado or 0) / Decimal(self.monto_total_reserva) * Decimal('100')).quantize(Decimal('1'))
+
+    @property
+    def politica_tramo_label(self):
+        pct_r = self.porcentaje_reembolso
+        if pct_r >= 90:
+            return f"Favorable ({pct_r:.0f}% reembolso / {self.porcentaje_penalidad:.0f}% penalidad)"
+        if pct_r >= 50:
+            return f"Parcial ({pct_r:.0f}% reembolso / {self.porcentaje_penalidad:.0f}% penalidad)"
+        return f"Sin reembolso ({self.porcentaje_penalidad:.0f}% penalidad)"
+
+    @property
+    def politica_badge_class(self):
+        pct_r = self.porcentaje_reembolso
+        if pct_r >= 90:
+            return "bg-success bg-opacity-10 text-success border border-success border-opacity-25"
+        if pct_r >= 50:
+            return "bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25"
+        return "bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25"
 
     def __str__(self):
         return f"Reembolso #{self.id} — Reserva #{self.reserva_id} — {self.usuario.get_full_name() or self.usuario.username} (COP ${self.monto_reembolsado:,.0f})"

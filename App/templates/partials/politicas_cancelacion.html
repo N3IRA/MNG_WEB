@@ -34,13 +34,18 @@
                 <i class="bi bi-info-circle-fill text-danger fs-4"></i>
             </div>
             <div class="flex-grow-1">
-                <h5 class="fw-bold text-dark mb-2 fs-5">Políticas de cancelación y reembolso</h5>
-                <p class="text-muted fs-6 mb-3">La cancelación está disponible únicamente hasta 48 horas antes del viaje.</p>
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                    <h5 class="fw-bold text-dark mb-0 fs-5">Políticas oficiales de cancelación y reembolso</h5>
+                    <a href="{% url 'terminos' %}#cancelaciones" class="btn btn-outline-success btn-sm rounded-pill px-3 fw-semibold">
+                        <i class="bi bi-file-earmark-text me-1"></i> Ver Términos y Condiciones
+                    </a>
+                </div>
+                <p class="text-muted small mb-3">Calculadas con los <strong>días calendario</strong> que faltan entre la fecha de solicitud y la fecha de inicio del tour, según los Términos y Condiciones de Monagua.</p>
                 <div class="row g-3">
-                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><span class="text-muted d-block mb-1">Más de 15 días</span><strong class="text-success fs-6 d-block">Reembolso 90%</strong><span class="text-muted">Penalidad 10%</span></div></div>
-                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><span class="text-muted d-block mb-1">Entre 5 y 15 días</span><strong class="text-warning fs-6 d-block">Reembolso 50%</strong><span class="text-muted">Penalidad 50%</span></div></div>
-                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><span class="text-muted d-block mb-1">Entre 48 y 96 horas</span><strong class="text-warning fs-6 d-block">Reembolso 50%</strong><span class="text-muted">Penalidad 50%</span></div></div>
-                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100 border-danger border-opacity-25"><span class="text-muted d-block mb-1">Menos de 48 horas</span><strong class="text-danger fs-6 d-block">Sin reembolso</strong><span class="text-muted">Cancelación bloqueada</span></div></div>
+                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><span class="text-muted small d-block mb-1">Más de 15 días</span><strong class="text-success fs-6 d-block">Reembolso 90%</strong><span class="text-muted small">Penalidad 10% (Favorable)</span></div></div>
+                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><span class="text-muted small d-block mb-1">Entre 5 y 15 días</span><strong class="text-warning fs-6 d-block">Reembolso 50%</strong><span class="text-muted small">Penalidad 50% (Parcial)</span></div></div>
+                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100"><span class="text-muted small d-block mb-1">Entre 2 y 4 días (48 a 96 h)</span><strong class="text-warning fs-6 d-block">Reembolso 50%</strong><span class="text-muted small">Penalidad 50% (Parcial)</span></div></div>
+                    <div class="col-sm-6 col-lg-3"><div class="border rounded-3 p-3 h-100 border-danger border-opacity-25"><span class="text-muted small d-block mb-1">Menos de 2 días (48 h)</span><strong class="text-danger fs-6 d-block">Sin reembolso (No-Show)</strong><span class="text-muted small">Penalidad 100%</span></div></div>
                 </div>
             </div>
         </div>

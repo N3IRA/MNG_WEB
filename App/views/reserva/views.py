@@ -622,52 +622,34 @@ def cancelar_reserva_usuario(request, reserva_id=None, pk=None):
         )
         return redirect('mis_cancelaciones')
 
-    # CASO B: Reserva con pago registrado (pendiente o aprobado) -> Aplica cálculo de políticas y revisión
-    monto_total = Decimal(reserva.monto_total or 0)
-    if monto_total <= 0 and pago:
-        monto_total = Decimal(getattr(pago, 'monto', 0) or 0)
+    # CASO B: Reserva con pago registrado (pendiente o aprobado) -> Aplica cálculo oficial de Términos y Condiciones
+    politica = reserva.evaluar_politica_cancelacion()
+    penalidad_calculada = politica['penalidad']
+    reembolso_calculado = politica['reembolso']
+    politica_reembolso = politica['descripcion']
 
-    fecha_tour = getattr(reserva, 'fecha_inicio', None)
-    penalidad_calculada = Decimal('0.00')
-    politica_reembolso = "Sujeto a evaluación administrativa."
-    dias_para_tour = None
+    if getattr(reserva, 'fecha_inicio', None) and politica['tramo'] == 'sin_reembolso':
+        if request.headers.get('HX-Request'):
+            context = obtener_contexto_mis_reservas(request.user)
+            response = render(request, 'admin/reserva/mis_reservas.html', context)
+            response['HX-Trigger'] = json.dumps({
+                'mostrarNotificacionBitacora': {
+                    'tipo': 'warning',
+                    'titulo': 'Cancelación Bloqueada',
+                    'mensaje': 'Según los Términos y Condiciones de Monagua, con menos de 2 días (48 horas) antes del tour no aplica cancelación ni reembolso (No-Show).'
+                }
+            })
+            return response
 
-    if fecha_tour:
-        inicio_viaje = timezone.make_aware(
-            datetime.combine(fecha_tour, datetime.min.time()),
-            timezone.get_current_timezone()
+        messages.warning(
+            request,
+            'Según los Términos y Condiciones de Monagua, con menos de 2 días (48 horas) antes del tour no aplica cancelación ni reembolso (No-Show).'
         )
-        tiempo_restante = inicio_viaje - timezone.now()
-
-        if tiempo_restante < timedelta(hours=48):
-            reserva.motivo_cancelacion = motivo
-            reserva.estado_cancelacion = 'pendiente'
-            reserva.save(update_fields=['motivo_cancelacion', 'estado_cancelacion'])
-
-            if request.headers.get('HX-Request'):
-                context = obtener_contexto_mis_reservas(request.user)
-                response = render(request, 'admin/reserva/mis_reservas.html', context)
-                response['HX-Trigger'] = json.dumps({
-                    'mostrarNotificacionBitacora': {
-                        'tipo': 'warning',
-                        'titulo': 'Cancelación Bloqueada',
-                        'mensaje': 'La cancelación no puede realizarse porque faltan menos de 48 horas para el viaje.'
-                    }
-                })
-                return response
-
-            messages.warning(request, 'La cancelación no puede realizarse porque faltan menos de 48 horas para el viaje.')
-            return redirect('mis_reservas_usuario')
-
-        if tiempo_restante > timedelta(days=15):
-            penalidad_calculada = monto_total * Decimal('0.10')
-            politica_reembolso = "Favorable (Reembolso del 90% / Penalidad del 10%)."
-        else:
-            penalidad_calculada = monto_total * Decimal('0.50')
-            politica_reembolso = "Parcial (Reembolso del 50% / Penalidad del 50%)."
+        return redirect('mis_reservas_usuario')
 
     reserva.motivo_cancelacion = motivo
     reserva.penalidad = penalidad_calculada
+    reserva.monto_reembolsable = reembolso_calculado
 
     if penalidad_calculada <= 0:
         reserva.estado_reserva = 'cancelada'
@@ -705,7 +687,11 @@ def cancelar_reserva_usuario(request, reserva_id=None, pk=None):
     crear_notificacion_sistema(
         usuario=request.user,
         reserva=reserva,
-        mensaje=f"Solicitaste la cancelación de tu reserva #{reserva.id}. Motivo: '{motivo}'. Penalidad calculada: COP ${penalidad_calculada:,.0f}",
+        mensaje=(
+            f"Solicitaste la cancelación de tu reserva #{reserva.id}. Motivo: '{motivo}'. "
+            f"Penalidad ({politica['porcentaje_penalidad']:.0f}%): COP ${penalidad_calculada:,.0f} · "
+            f"Reembolso estimado ({politica['porcentaje_reembolso']:.0f}%): COP ${reembolso_calculado:,.0f}."
+        ),
         tipo="Reserva",
         prioridad="alta"
     )
@@ -717,8 +703,10 @@ def cancelar_reserva_usuario(request, reserva_id=None, pk=None):
             f"Recibimos tu solicitud de cancelación para la reserva #{reserva.id}.\n"
             f"La reserva se encuentra en revisión administrativa.\n\n"
             f"- Motivo: {motivo}\n"
-            f"- Penalidad calculada: COP ${penalidad_calculada:,.0f}\n"
-            f"- Política aplicada: {politica_reembolso}\n\n"
+            f"- Anticipación: {politica['texto_anticipacion']}\n"
+            f"- Penalidad calculada ({politica['porcentaje_penalidad']:.0f}%): COP ${penalidad_calculada:,.0f}\n"
+            f"- Reembolso estimado ({politica['porcentaje_reembolso']:.0f}%): COP ${reembolso_calculado:,.0f}\n"
+            f"- Política aplicada (Términos y Condiciones): {politica_reembolso}\n\n"
             f"Atentamente,\nEquipo Monagua"
         )
         send_mail(asunto, mensaje, None, [request.user.email], fail_silently=True)
@@ -1196,6 +1184,7 @@ def editar_cancelacion_admin(request, reserva_id):
         estado_anterior = reserva.estado_cancelacion
         reserva.estado_cancelacion = estado
         reserva.penalidad = penalidad_automatica
+        reserva.monto_reembolsable = monto_reembolso_automatico
 
         if estado == 'aprobada':
             reserva.estado_reserva = 'cancelada'
@@ -1414,6 +1403,9 @@ def registrar_reembolso_admin(request, reembolso_id):
         if reembolso.estado == 'completado':
             messages.warning(request, "Este reembolso ya fue completado y su comprobante bancario no puede ser modificado.")
             return redirect('listar_reembolsos_admin')
+        if reembolso.estado == 'rechazado' or (reembolso.monto_reembolsado or Decimal('0.00')) <= 0:
+            messages.error(request, "No se puede registrar transferencia para un reembolso rechazado o sin monto reembolsable según Términos y Condiciones.")
+            return redirect('listar_reembolsos_admin')
 
         if 'imagen_comprobante' in request.FILES:
             valido, err = validar_archivo_subido(request.FILES['imagen_comprobante'], validar_comprobante_pago)
@@ -1431,6 +1423,21 @@ def registrar_reembolso_admin(request, reembolso_id):
         reembolso.fecha_reembolso = timezone.now()
         reembolso.gestionado_por = request.user
         reembolso.save()
+
+        # Sincronizar el estado de reembolso en la reserva y nota de crédito vinculada
+        reserva_obj = reembolso.reserva
+        reserva_obj.estado_reembolso = 'pagado'
+        reserva_obj.banco_reembolso = reembolso.banco_emisor or reembolso.banco_destino or reserva_obj.banco_reembolso
+        reserva_obj.referencia_reembolso = reembolso.referencia_transferencia or reserva_obj.referencia_reembolso
+        reserva_obj.fecha_reembolso = reembolso.fecha_reembolso
+        reserva_obj.save(update_fields=['estado_reembolso', 'banco_reembolso', 'referencia_reembolso', 'fecha_reembolso'])
+
+        NotaCredito.objects.filter(
+            reserva=reserva_obj,
+            modalidad='reembolso',
+            estado='pendiente_reembolso',
+            monto_devuelto=reembolso.monto_reembolsado,
+        ).update(estado='procesada')
 
         # Notificar al turista
         mensaje = (
@@ -1674,13 +1681,32 @@ def reducir_personas_reserva_pagada(request, reserva_id):
             motivo=motivo_final,
         )
 
+        # Si el turista eligió reembolso monetario y aplica devolución, registrar el Reembolso bancario
+        if estado_nota == 'pendiente_reembolso' and monto_devuelto > Decimal('0.00'):
+            Reembolso.objects.create(
+                reserva=reserva,
+                usuario=request.user,
+                pago_asociado=reserva.pago,
+                monto_total_reserva=diferencia_bruta,
+                penalidad_aplicada=monto_penalidad,
+                monto_reembolsado=monto_devuelto,
+                estado='pendiente',
+                motivo=f"Reembolso parcial ({nota_credito.codigo}): {motivo_final}",
+            )
+
         # Notificar al turista
         if estado_nota == 'procesada':
-            detalle_dinero = f"Se acreditaron COP ${monto_devuelto:,.0f} a tu saldo a favor."
+            detalle_dinero = (
+                f"Se acreditaron COP ${monto_devuelto:,.0f} ({politica['porcentaje_reembolso']:.0f}%) a tu saldo a favor "
+                f"(penalidad {porcentaje_penalidad:.0f}% según Términos y Condiciones)."
+            )
         elif estado_nota == 'pendiente_reembolso':
-            detalle_dinero = f"Se solicitó reembolso parcial por COP ${monto_devuelto:,.0f} a tu método de pago original."
+            detalle_dinero = (
+                f"Se registró tu solicitud de reembolso parcial por COP ${monto_devuelto:,.0f} ({politica['porcentaje_reembolso']:.0f}%) "
+                f"en 'Mis Reembolsos' (penalidad {porcentaje_penalidad:.0f}% según Términos y Condiciones)."
+            )
         else:
-            detalle_dinero = "No aplica reembolso según la política de anticipación (<24h)."
+            detalle_dinero = "No aplica reembolso según los Términos y Condiciones de Monagua (menos de 2 días / 48 h antes del tour)."
 
         crear_notificacion_sistema(
             usuario=request.user,
