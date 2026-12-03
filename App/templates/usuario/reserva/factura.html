@@ -56,7 +56,8 @@
                         <div class="col-sm-4 text-sm-start text-center">
                             <span class="text-uppercase text-muted small fw-bold d-block mb-2">Facturado a:</span>
                             <h5 class="fw-bold text-dark mb-1">{{ cliente_nombre }}</h5>
-                            <p class="text-secondary small mb-0">{{ cliente_email }}</p>
+                            <p class="text-secondary small mb-1">{{ cliente_email }}</p>
+                            <p class="text-secondary small mb-0"><strong>ID:</strong> {{ cliente_documento_tipo|default:"Doc." }} {{ cliente_documento|default:"—" }}</p>
                         </div>
                         <div class="col-sm-4 text-sm-start text-center">
                             <span class="text-uppercase text-muted small fw-bold d-block mb-2">Detalles del Pago:</span>
@@ -77,6 +78,7 @@
                             <thead class="table-light">
                                 <tr class="text-secondary small fw-bold text-uppercase">
                                     <th class="border-0">Concepto / Descripción</th>
+                                    <th class="border-0 text-center">Pasajeros</th>
                                     <th class="border-0 text-end">Total</th>
                                 </tr>
                             </thead>
@@ -85,6 +87,10 @@
                                     <td class="py-4">
                                         <span class="fw-bold text-dark d-block fs-5 mb-1">{{ paquete_nombre }}</span>
                                         <span class="text-muted small"><i class="bi bi-shield-check text-success me-1"></i>Reserva confirmada de expedición y guía de montaña en Mongua.</span>
+                                    </td>
+                                    <td class="py-4 text-center small text-dark">
+                                        <div>{{ pasajeros_adultos|default:1 }} Adultos</div>
+                                        {% if pasajeros_menores > 0 %}<div>{{ pasajeros_menores }} Menores</div>{% endif %}
                                     </td>
                                     <td class="py-4 text-end fw-bold text-success fs-5">
                                         COP ${{ subtotal|floatformat:0|intcomma }}

@@ -23,8 +23,8 @@ function initTablaComprobantes(savedState) {
              "<'row'<'col-sm-12'tr>>" +
              "<'row mt-3 align-items-center'<'col-md-5 text-center text-md-start'i><'col-md-7 d-flex justify-content-md-end justify-content-center'p>>",
 
-        // 2. BOTONES DE EXPORTACIÓN
-        buttons: buildMonaguaExportButtons('Comprobantes', 'comprobantes', true),
+        // 2. BOTONES DE EXPORTACIÓN (excluye columna 0 thumbnail y última columna acciones)
+        buttons: buildMonaguaExportButtons('Comprobantes', 'comprobantes', true, ':visible:not(:first-child):not(:last-child)'),
 
         // 3. TRADUCCIÓN COMPLETA DE TU PROYECTO MONAGUA
         language: {

@@ -479,7 +479,36 @@ document.addEventListener('DOMContentLoaded', function() {
             const canvas = await html2canvas(target, {
               scale: 2, useCORS: true, backgroundColor: '#f8f9fa',
               logging: false, scrollY: -window.scrollY,
-              windowWidth: target.scrollWidth, windowHeight: target.scrollHeight
+              windowWidth: target.scrollWidth, windowHeight: target.scrollHeight,
+              onclone: function(clonedDoc) {
+                const clonedBtn = clonedDoc.getElementById('btnExportPdf');
+                if (clonedBtn) clonedBtn.style.display = 'none';
+
+                const tabNav = clonedDoc.getElementById('vistasMatrizTab');
+                if (tabNav) tabNav.style.display = 'none';
+
+                const titulosPanel = {
+                  'panel-mensual': 'Reporte Mensual de Reservas e Ingresos',
+                  'panel-anual': 'Reporte Anual Consolidado',
+                  'panel-destinos': 'Análisis de Rutas y Destinos Frecuentes',
+                  'panel-soporte': 'Trazabilidad de PQRS',
+                  'panel-transacciones': 'Historial de Pagos y Transacciones',
+                  'panel-calificaciones': 'Calificaciones y Valoraciones'
+                };
+                clonedDoc.querySelectorAll('#vistasMatrizTabContent .tab-pane').forEach(function(pane) {
+                  pane.classList.add('show', 'active');
+                  pane.style.display = 'block';
+                  pane.style.opacity = '1';
+                  pane.style.marginBottom = '18px';
+                  const titulo = titulosPanel[pane.id];
+                  if (titulo) {
+                    const heading = clonedDoc.createElement('h6');
+                    heading.className = 'fw-bold text-success text-uppercase small mb-2 pt-2 border-top';
+                    heading.textContent = titulo;
+                    pane.insertBefore(heading, pane.firstChild);
+                  }
+                });
+              }
             });
             const { jsPDF } = window.jspdf;
             const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -494,7 +523,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const header = (n, t) => {
               pdf.setFillColor(33, 37, 41); pdf.rect(0, 0, pW, 10, 'F');
               pdf.setTextColor(255, 255, 255); pdf.setFontSize(8); pdf.setFont('helvetica', 'bold');
-              pdf.text('MONAGUA — Estadísticas Administrativas', 8, 6.5);
+              pdf.text('MONAGUA — Experiencias de Montaña | Estadísticas Administrativas', 8, 6.5);
               pdf.text('Generado: ' + new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' }) + '   Pág ' + n + '/' + t, pW - 8, 6.5, { align: 'right' });
             };
 

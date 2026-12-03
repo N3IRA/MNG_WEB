@@ -3332,3 +3332,135 @@ class MensajesVisualesYConfirmacionTests(TestCase):
         self.assertNotIn("addEventListener('mostrarNotificacionBitacora'", contenido)
 
 
+class ReportesYExportacionesTests(TestCase):
+    """Verifica encabezados (título, empresa MONAGUA, fecha), datos y exportaciones en reportes."""
+
+    def setUp(self):
+        from datetime import time
+
+        self.hoy = date.today()
+        self.admin = Usuario.objects.create_user(
+            username='admin_rep',
+            email='admin_rep@monagua.com',
+            password='Password123#',
+            rol=Usuario.Roles.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+            is_active=True,
+            numero_documento='91001001',
+        )
+        self.turista = Usuario.objects.create_user(
+            username='turista_rep',
+            email='turista_rep@monagua.com',
+            password='Password123#',
+            first_name='Elena',
+            last_name='Gomez',
+            tipo_documento='CC',
+            numero_documento='1055998877',
+            rol=Usuario.Roles.CLIENTE,
+            is_active=True,
+        )
+        self.categoria = Categoria.objects.create(nombre='Naturaleza Rep', descripcion='d', estado=True)
+        self.paquete = Paquete.objects.create(
+            nombre='Tour Páramo Rep',
+            descripcion='Recorrido',
+            categoria=self.categoria,
+            dias_duracion=1,
+            noches_duracion=0,
+            punto_encuentro='Parque Central',
+            hora_encuentro=time(8, 0),
+            estado=True,
+        )
+        self.temporada = Temporada.objects.create(
+            nombre='Alta Rep',
+            fecha_inicio=self.hoy - timedelta(days=5),
+            fecha_fin=self.hoy + timedelta(days=30),
+            estado=True,
+        )
+        Tarifa.objects.create(
+            paquete=self.paquete,
+            temporada=self.temporada,
+            precio_adulto=Decimal('150000'),
+            precio_menor=Decimal('90000'),
+            estado=True,
+        )
+        self.reserva = Reserva.objects.create(
+            usuario=self.turista,
+            paquete=self.paquete,
+            fecha_inicio=self.hoy + timedelta(days=8),
+            numero_adultos=2,
+            numero_menores=1,
+            estado_reserva='pendiente',
+        )
+        self.pago = Pago.objects.create(
+            reserva=self.reserva,
+            referencia='REF-REP-001',
+            banco_origen='Bancolombia',
+            monto=self.reserva.monto_total,
+            metodo_pago='Transferencia',
+            estado_transaccion='aprobado',
+        )
+        self.reserva.refresh_from_db()
+
+    def test_factura_web_y_nota_credito_incluyen_empresa_titulo_fecha_y_datos(self):
+        self.client.force_login(self.turista)
+
+        # Factura web imprimible
+        r_fac = self.client.get(reverse('ver_factura', args=[self.reserva.id]))
+        self.assertEqual(r_fac.status_code, 200)
+        self.assertContains(r_fac, 'MONAGUA')
+        self.assertContains(r_fac, 'FACTURA')
+        self.assertContains(r_fac, f'FAC-1000{self.reserva.id}')
+        self.assertContains(r_fac, '1055998877')
+        self.assertContains(r_fac, '2 Adultos')
+        self.assertContains(r_fac, '1 Menores')
+        self.assertContains(r_fac, 'Tour Páramo Rep')
+
+        # Nota de crédito imprimible
+        nota = NotaCredito.objects.create(
+            codigo='NC-REP-001',
+            reserva=self.reserva,
+            usuario=self.turista,
+            pago_original=self.pago,
+            cupos_liberados=1,
+            monto_bruto_diferencia=Decimal('90000'),
+            porcentaje_penalidad=Decimal('0'),
+            monto_penalidad=Decimal('0'),
+            monto_devuelto=Decimal('90000'),
+            modalidad='saldo_favor',
+            estado='emitida',
+            politica_aplicada='Sin penalidad',
+        )
+        r_nc = self.client.get(reverse('ver_nota_credito', args=[nota.id]))
+        self.assertEqual(r_nc.status_code, 200)
+        self.assertContains(r_nc, 'MONAGUA')
+        self.assertContains(r_nc, 'Nota de Crédito NC-REP-001')
+        self.assertContains(r_nc, 'Fecha de Emisión')
+        self.assertContains(r_nc, 'd-print-none')
+        self.assertContains(r_nc, 'REF-REP-001')
+
+    def test_estadisticas_dashboard_y_reembolsos_tienen_reportes_y_exportacion(self):
+        self.client.force_login(self.admin)
+
+        r_est = self.client.get(reverse('estadisticas_admin'))
+        self.assertEqual(r_est.status_code, 200)
+        self.assertContains(r_est, 'id="btnExportPdf"')
+        self.assertContains(r_est, 'id="currentDate"')
+        self.assertContains(r_est, 'Reporte Mensual')
+        self.assertContains(r_est, 'Reporte Anual')
+        self.assertNotContains(r_est, 'href="#"\n                    class="btn btn-light')
+
+        r_dash = self.client.get(reverse('dashboard_admin'))
+        self.assertEqual(r_dash.status_code, 200)
+        self.assertContains(r_dash, 'id="btnExportPdf"')
+        self.assertContains(r_dash, 'id="currentDate"')
+
+        r_reemb = self.client.get(reverse('listar_reembolsos_admin'))
+        self.assertEqual(r_reemb.status_code, 200)
+        self.assertContains(r_reemb, 'id="tablaReembolsos"')
+        self.assertContains(r_reemb, 'tconf-tablaReembolsos.js')
+        self.assertContains(r_reemb, 'btn-export-excel-trigger')
+        self.assertContains(r_reemb, 'btn-export-pdf-trigger')
+
+
+

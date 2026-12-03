@@ -40,14 +40,14 @@
 
     window.addEventListener('resize', ajustarVisibilidadExportaciones);
 
-    window.buildMonaguaExportButtons = function (title, slug, hidden) {
+    window.buildMonaguaExportButtons = function (title, slug, hidden, customExportColumns) {
         const fechaReporte = new Date().toLocaleDateString('es-CO', {
             year: 'numeric',
             month: 'long',
             day: 'numeric'
         });
         const filename = slug + '-' + new Date().toISOString().slice(0, 10);
-        const exportColumns = ':visible:not(:last-child)';
+        const exportColumns = customExportColumns || ':visible:not(:last-child)';
         const buttonClass = 'btn btn-light rounded-circle shadow-sm border-0 mx-1 d-flex align-items-center justify-content-center p-0';
         const buttonStyle = 'width:48px;height:48px;flex-shrink:0;';
         const className = function (type) {
@@ -62,7 +62,7 @@
                 text: '<i class="bi bi-file-earmark-excel-fill text-success fs-5"></i>',
                 titleAttr: 'Exportar a Excel',
                 title: title,
-                messageTop: 'MONAGUA - Generado: ' + fechaReporte,
+                messageTop: 'MONAGUA — Experiencias de Montaña | Generado: ' + fechaReporte,
                 filename: filename,
                 className: className('excel'),
                 attr: { style: buttonStyle },
@@ -95,10 +95,14 @@
                         tableBodyEven: { fillColor: [240, 246, 242] },
                         tableBodyOdd: { fillColor: [255, 255, 255] }
                     });
+                    // Eliminar título automático duplicado que inserta pdfHtml5
+                    if (doc.content && doc.content.length && doc.content[0].style === 'title') {
+                        doc.content.shift();
+                    }
                     doc.content.unshift(
-                        { text: 'MONAGUA', fontSize: 18, bold: true, color: '#005215', margin: [0, 0, 0, 2] },
-                        { text: title, fontSize: 12, bold: true, color: '#1a261f', margin: [0, 0, 0, 5] },
-                        { text: 'Generado: ' + fechaReporte, fontSize: 8, color: '#406d46', margin: [0, 0, 0, 10] }
+                        { text: 'MONAGUA — Experiencias de Montaña', fontSize: 16, bold: true, color: '#005215', margin: [0, 0, 0, 2] },
+                        { text: title, fontSize: 12, bold: true, color: '#1a261f', margin: [0, 0, 0, 4] },
+                        { text: 'Fecha de generación: ' + fechaReporte, fontSize: 8, color: '#406d46', margin: [0, 0, 0, 10] }
                     );
                 }
             },
@@ -111,16 +115,18 @@
                 attr: { style: buttonStyle },
                 exportOptions: { columns: exportColumns },
                 customize: function (win) {
+                    // Evitar título h1 duplicado generado por DataTables print
+                    $(win.document.body).find('h1').first().remove();
                     $(win.document.body).prepend(
                         '<div class="monagua-print-header" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px;border-bottom:4px solid #2c6e3c;background:linear-gradient(135deg,#d1e7dd,#ffffff);margin-bottom:20px;border-radius:14px 14px 0 0;">' +
                         '<div style="display:flex;align-items:center;gap:12px;">' +
                         '<img src="/static/img/logo_monagua.webp" alt="Monagua" style="height:46px;width:auto;object-fit:contain;">' +
                         '<div>' +
-                        '<div style="font-size:22px;font-weight:800;letter-spacing:0.04em;color:#005215;">MONAGUA</div>' +
-                        '<div style="font-size:12px;color:#406d46;">' + title + '</div>' +
+                        '<div style="font-size:20px;font-weight:800;letter-spacing:0.04em;color:#005215;">MONAGUA — Experiencias de Montaña</div>' +
+                        '<div style="font-size:13px;font-weight:700;color:#1a261f;">' + title + '</div>' +
                         '</div>' +
                         '</div>' +
-                        '<div style="font-size:11px;font-weight:600;color:#1a261f;">' + fechaReporte + '</div>' +
+                        '<div style="font-size:11px;font-weight:600;color:#1a261f;">Fecha: ' + fechaReporte + '</div>' +
                         '</div>'
                     );
 

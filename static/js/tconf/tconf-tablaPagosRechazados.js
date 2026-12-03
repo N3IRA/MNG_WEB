@@ -19,8 +19,8 @@ function initTablaPagosRechazados() {
              "<'row'<'col-sm-12'tr>>" +
              "<'row mt-3 align-items-center'<'col-md-5 text-center text-md-start'i><'col-md-7 d-flex justify-content-md-end justify-content-center'p>>",
 
-        // 2. BOTONES DE EXPORTACIÓN (Conectados al dropdown nativo Bootstrap 5)
-        buttons: buildMonaguaExportButtons('Pagos rechazados', 'pagos-rechazados', true),
+        // 2. BOTONES DE EXPORTACIÓN (Conectados al dropdown nativo, excluye thumbnail y acciones)
+        buttons: buildMonaguaExportButtons('Pagos rechazados', 'pagos-rechazados', true, ':visible:not(:first-child):not(:last-child)'),
 
         // 3. TRADUCCIÓN COMPLETA DE MONAGUA
         language: {

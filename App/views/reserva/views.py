@@ -1053,15 +1053,21 @@ def ver_factura(request, reserva_id):
     
     cliente_nombre = reserva.nombre_cliente
     cliente_email = reserva.email_cliente
-    
+    documento_tipo = (reserva.usuario.tipo_documento if (reserva.usuario and hasattr(reserva.usuario, 'tipo_documento')) else getattr(reserva, 'cliente_tipo_documento', 'Documento')) or 'Documento'
+    documento_num = (reserva.usuario.numero_documento if (reserva.usuario and hasattr(reserva.usuario, 'numero_documento')) else getattr(reserva, 'cliente_documento', '—')) or '—'
+
     context = {
         'reserva_id': reserva.id,
         'nro_factura': f"FAC-1000{reserva.id}",
         'cliente_nombre': cliente_nombre or 'Cliente',
         'cliente_email': cliente_email or '',
+        'cliente_documento_tipo': documento_tipo,
+        'cliente_documento': documento_num,
         'fecha_emision': reserva.fecha_registro.strftime('%d/%m/%Y') if hasattr(reserva, 'fecha_registro') and reserva.fecha_registro else (reserva.fecha_inicio.strftime('%d/%m/%Y') if reserva.fecha_inicio else ''),
         'metodo_pago': metodo_pago,
         'paquete_nombre': reserva.paquete.nombre if reserva.paquete else 'Aventura Mongua',
+        'pasajeros_adultos': reserva.numero_adultos if hasattr(reserva, 'numero_adultos') else 1,
+        'pasajeros_menores': reserva.numero_menores if hasattr(reserva, 'numero_menores') else 0,
         'subtotal': reserva.monto_total,
         'total': reserva.monto_total,
         'logo_base64': logo_base64,

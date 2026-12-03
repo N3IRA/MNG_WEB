@@ -214,7 +214,11 @@ document.addEventListener('DOMContentLoaded', function() {
             const canvas = await html2canvas(target, {
               scale: 2, useCORS: true, backgroundColor: '#f8f9fa',
               logging: false, scrollY: -window.scrollY,
-              windowWidth: target.scrollWidth, windowHeight: target.scrollHeight
+              windowWidth: target.scrollWidth, windowHeight: target.scrollHeight,
+              onclone: function(clonedDoc) {
+                const clonedBtn = clonedDoc.getElementById('btnExportPdf');
+                if (clonedBtn) clonedBtn.style.display = 'none';
+              }
             });
             const { jsPDF } = window.jspdf;
             const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
@@ -229,7 +233,7 @@ document.addEventListener('DOMContentLoaded', function() {
             const header = (n, t) => {
               pdf.setFillColor(15, 23, 42); pdf.rect(0, 0, pW, 10, 'F');
               pdf.setTextColor(255, 255, 255); pdf.setFontSize(8); pdf.setFont('helvetica', 'bold');
-              pdf.text('MONAGUA — Tablero de Rendimiento', 8, 6.5);
+              pdf.text('MONAGUA — Experiencias de Montaña | Tablero de Rendimiento', 8, 6.5);
               pdf.text('Generado: ' + new Date().toLocaleDateString('es-CO', { year: 'numeric', month: 'long', day: 'numeric' }) + '   Pág ' + n + '/' + t, pW - 8, 6.5, { align: 'right' });
             };
 
