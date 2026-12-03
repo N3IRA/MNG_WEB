@@ -3273,3 +3273,62 @@ class BusquedaYFiltrosTests(TestCase):
         r_notif = self.client.get(reverse('listar_notificaciones'), {'filtro': 'alta'})
         self.assertEqual([n.mensaje for n in r_notif.context['notificaciones']], ['Aviso prioridad alta'])
 
+
+class MensajesVisualesYConfirmacionTests(TestCase):
+    """Verifica la diferenciación visual de mensajes (éxito, error, advertencia, info) y confirmaciones."""
+
+    def test_toast_prioriza_nivel_error_warning_info_sobre_extra_tags_de_modulo(self):
+        from types import SimpleNamespace
+        from django.template.loader import render_to_string
+
+        casos = [
+            ('paquete error', '#dc3545', '¡Atención - Error!', 'bi-exclamation-octagon-fill'),
+            ('comprobante warning', '#d97706', '¡Advertencia!', 'bi-exclamation-triangle-fill'),
+            ('reserva warning', '#d97706', '¡Advertencia!', 'bi-exclamation-triangle-fill'),
+            ('pago info', '#0284c7', 'Información del Sistema', 'bi-info-circle-fill'),
+            ('cancelacion success', '#2c6e3c', '¡Cancelación de Reserva!', 'bi-check-circle-fill'),
+            ('success', '#2c6e3c', '¡Operación Exitosa!', 'bi-check-circle-fill'),
+        ]
+
+        for tags, color_esperado, titulo_esperado, icono_esperado in casos:
+            with self.subTest(tags=tags):
+                msg = SimpleNamespace(tags=tags, __str__=lambda s: 'Texto prueba')
+                html = render_to_string('partials/bitacora/bitacora.html', {'messages': [msg]})
+                self.assertIn(color_esperado, html)
+                self.assertIn(titulo_esperado, html)
+                self.assertIn(icono_esperado, html)
+
+        # Verificar que éxito en cancelación mantiene barra verde (no roja)
+        msg_canc_ok = SimpleNamespace(tags='cancelacion success', __str__=lambda s: 'Cancelación completada')
+        html_canc = render_to_string('partials/bitacora/bitacora.html', {'messages': [msg_canc_ok]})
+        self.assertIn('background-color: #2c6e3c;', html_canc)
+        self.assertNotIn('#dc3545', html_canc)
+
+    def test_alertas_inline_usan_clases_bootstrap_validas_con_tags_compuestos(self):
+        from types import SimpleNamespace
+        from django.template.loader import render_to_string
+
+        mensajes = [
+            SimpleNamespace(tags='error', __str__=lambda s: 'Fallo simple'),
+            SimpleNamespace(tags='reserva error', __str__=lambda s: 'Fallo reserva'),
+            SimpleNamespace(tags='comprobante warning', __str__=lambda s: 'Aviso comprobante'),
+            SimpleNamespace(tags='usuario success', __str__=lambda s: 'Perfil guardado'),
+            SimpleNamespace(tags='pago info', __str__=lambda s: 'Dato informativo'),
+        ]
+        html = render_to_string('partials/alertas_inline.html', {'messages': mensajes})
+        self.assertIn('alert-danger', html)
+        self.assertIn('alert-warning', html)
+        self.assertIn('alert-success', html)
+        self.assertIn('alert-info', html)
+        self.assertNotIn('alert-error', html)
+        self.assertNotIn('alert-usuario success', html)
+
+    def test_dashboard_turista_no_duplica_listener_mostrar_notificacion_bitacora(self):
+        from django.conf import settings
+        from pathlib import Path
+
+        ruta = Path(settings.BASE_DIR) / 'App' / 'templates' / 'usuario' / 'base-turista-dashboard.html'
+        contenido = ruta.read_text(encoding='utf-8')
+        self.assertNotIn("addEventListener('mostrarNotificacionBitacora'", contenido)
+
+

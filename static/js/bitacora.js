@@ -258,7 +258,7 @@
         document.body.appendChild(container);
       }
 
-      // Crear elemento Toast
+      // Crear elemento Toast de forma segura (sin interpolación de texto en innerHTML)
       const toastEl = document.createElement('div');
       toastEl.className = 'toast monagua-toast-item border-0 shadow-lg mb-3';
       toastEl.setAttribute('role', 'alert');
@@ -272,8 +272,8 @@
             <i class="bi ${conf.icono} fs-5"></i>
           </div>
           <div class="flex-grow-1 text-dark pe-2">
-            <div class="fw-bold mb-0 text-start" style="font-size: 0.95rem; color: ${conf.colorTexto};">${tituloFinal}</div>
-            <div class="small text-secondary mt-1 text-start" style="line-height: 1.35; font-size: 0.85rem;">${mensajeFinal}</div>
+            <div class="fw-bold mb-0 text-start toast-title-text" style="font-size: 0.95rem; color: ${conf.colorTexto};"></div>
+            <div class="small text-secondary mt-1 text-start toast-message-text" style="line-height: 1.35; font-size: 0.85rem;"></div>
           </div>
           <button type="button" class="btn-close ms-auto align-self-start" data-bs-dismiss="toast" aria-label="Cerrar" style="font-size: 0.75rem;"></button>
         </div>
@@ -281,6 +281,9 @@
           <div class="toast-progress-bar" style="height: 100%; width: 100%; animation: monaguaToastTimer ${duracion}ms linear forwards; background-color: ${conf.colorBarra};"></div>
         </div>
       `;
+
+      toastEl.querySelector('.toast-title-text').textContent = tituloFinal;
+      toastEl.querySelector('.toast-message-text').textContent = mensajeFinal;
 
       container.appendChild(toastEl);
 

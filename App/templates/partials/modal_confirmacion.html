@@ -96,8 +96,13 @@
         if (msgEl) msgEl.textContent = config.message;
 
         if (btnConfirm) {
-            btnConfirm.innerHTML = `<i class="bi bi-check-circle me-1"></i> ${config.btnText}`;
-            btnConfirm.className = `btn rounded-pill px-4 fw-semibold shadow-sm ${config.btnClass}`;
+            btnConfirm.textContent = '';
+            const checkIcon = document.createElement('i');
+            checkIcon.className = 'bi bi-check-circle me-1';
+            btnConfirm.appendChild(checkIcon);
+            btnConfirm.appendChild(document.createTextNode(config.btnText));
+            const extraText = config.btnClass.includes('btn-warning') && !config.btnClass.includes('text-') ? ' text-dark' : '';
+            btnConfirm.className = `btn rounded-pill px-4 fw-semibold shadow-sm ${config.btnClass}${extraText}`;
         }
 
         if (iconContainer && iconEl) {
@@ -105,8 +110,8 @@
                 iconContainer.className = 'd-inline-flex align-items-center justify-content-center bg-danger text-white rounded-circle shadow-sm mb-3';
                 iconEl.className = 'bi bi-slash-circle-fill fs-2 text-white';
             } else if (config.btnClass.includes('warning')) {
-                iconContainer.className = 'd-inline-flex align-items-center justify-content-center bg-warning text-white rounded-circle shadow-sm mb-3';
-                iconEl.className = 'bi bi-exclamation-triangle-fill fs-2 text-white';
+                iconContainer.className = 'd-inline-flex align-items-center justify-content-center bg-warning text-dark rounded-circle shadow-sm mb-3';
+                iconEl.className = 'bi bi-exclamation-triangle-fill fs-2 text-dark';
             } else {
                 iconContainer.className = 'd-inline-flex align-items-center justify-content-center bg-success text-white rounded-circle shadow-sm mb-3';
                 iconEl.className = 'bi bi-question-circle-fill fs-2 text-white';
@@ -201,7 +206,15 @@
                     if (modal) {
                         modal.hide();
                     }
-                    HTMLFormElement.prototype.submit.call(form);
+                    if (typeof form.requestSubmit === 'function') {
+                        try {
+                            form.requestSubmit(submitter && form.contains(submitter) ? submitter : undefined);
+                        } catch (_) {
+                            HTMLFormElement.prototype.submit.call(form);
+                        }
+                    } else {
+                        HTMLFormElement.prototype.submit.call(form);
+                    }
                 }
             });
         }

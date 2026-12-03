@@ -1,0 +1,13 @@
+{% if messages %}
+  {% for message in messages %}
+    {% with tags=message.tags|default:"info" %}
+    <div class="alert alert-{% if 'error' in tags or 'danger' in tags %}danger{% elif 'warning' in tags %}warning{% elif 'info' in tags %}info{% elif 'success' in tags %}success{% else %}info{% endif %} alert-dismissible fade show text-start rounded-4 border-0 shadow-sm mb-3" role="alert">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi {% if 'error' in tags or 'danger' in tags %}bi-exclamation-octagon-fill{% elif 'warning' in tags %}bi-exclamation-triangle-fill{% elif 'info' in tags %}bi-info-circle-fill{% elif 'success' in tags %}bi-check-circle-fill{% else %}bi-info-circle-fill{% endif %} fs-5 flex-shrink-0"></i>
+        <div class="fw-medium">{{ message }}</div>
+      </div>
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+    </div>
+    {% endwith %}
+  {% endfor %}
+{% endif %}

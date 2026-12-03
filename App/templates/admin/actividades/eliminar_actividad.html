@@ -16,14 +16,7 @@
                     </div>
                 </div>
                 <div class="card-body text-center p-4 p-md-5">
-                    {% if messages %}
-                        {% for message in messages %}
-                            <div class="alert alert-{{ message.tags|default:'danger' }} alert-dismissible fade show text-start mb-3 rounded-3" role="alert">
-                                <i class="bi bi-exclamation-triangle-fill me-2"></i>{{ message }}
-                                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-                            </div>
-                        {% endfor %}
-                    {% endif %}
+                    {% include 'partials/alertas_inline.html' %}
 
                     <p class="fs-5 text-dark mb-2">Estás a punto de eliminar la actividad:</p>
                     <h3 class="fw-bold text-dark mb-4">"{{ object.nombre }}"</h3>

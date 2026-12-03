@@ -7,17 +7,7 @@
 <div class="container-fluid px-0 px-md-3 py-2">
 
   <!-- Mensajes del Sistema -->
-  {% if messages %}
-    {% for message in messages %}
-      <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show rounded-4 border-0 shadow-sm mb-4" role="alert">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi {% if message.tags == 'error' %}bi-exclamation-triangle-fill{% else %}bi-check-circle-fill{% endif %} fs-5"></i>
-          <div class="fw-medium">{{ message }}</div>
-        </div>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
-      </div>
-    {% endfor %}
-  {% endif %}
+  {% include 'partials/alertas_inline.html' %}
 
   <!-- ══════════════════════════════════════════════════════════════ -->
   <!-- 1. HERO HEADER: Estado de Seguridad + Perfil Rápido -->
