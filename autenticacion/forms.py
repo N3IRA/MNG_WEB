@@ -296,7 +296,8 @@ class RecuperacionPersonalizadaForm(forms.Form):
         if numero_documento and email:
             usuario = Usuario.objects.filter(
                 numero_documento=numero_documento,
-                email__iexact=email
+                email__iexact=email,
+                is_active=True,
             ).first()
 
             if not usuario:
@@ -320,7 +321,7 @@ class RestablecerClaveForm(forms.Form):
             'class': 'form-control rounded-pill py-3 px-4 pe-5',
             'placeholder': '••••••••',
             'required': True,
-            'minlength': '6'
+            'minlength': '8'
         })
     )
     new_password2 = forms.CharField(
@@ -332,7 +333,7 @@ class RestablecerClaveForm(forms.Form):
             'class': 'form-control rounded-pill py-3 px-4 pe-5',
             'placeholder': '••••••••',
             'required': True,
-            'minlength': '6'
+            'minlength': '8'
         })
     )
 
@@ -344,7 +345,7 @@ class RestablecerClaveForm(forms.Form):
         if p1 and p2:
             if p1 != p2:
                 self.add_error('new_password2', "Las contraseñas no coinciden.")
-            if len(p1) < 6:
-                self.add_error('new_password1', "La contraseña debe tener al menos 6 caracteres.")
+            if len(p1) < 8:
+                self.add_error('new_password1', "La contraseña debe tener al menos 8 caracteres para garantizar su seguridad.")
 
         return cleaned_data

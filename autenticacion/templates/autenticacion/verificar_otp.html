@@ -66,7 +66,7 @@
           type="text"
           id="otp_input"
           name="otp"
-          class="form-control rounded-pill py-3 px-4 text-center fs-3 fw-bold tracking-wider"
+          class="form-control rounded-pill py-3 px-4 text-center fs-3 fw-bold tracking-wider {% if error_otp %}is-invalid{% endif %}"
           placeholder="000000"
           maxlength="6"
           pattern="\d{6}"
@@ -76,6 +76,30 @@
           autocomplete="one-time-code"
           style="letter-spacing: 0.3em;"
         />
+        {% if error_otp %}
+        <div class="invalid-feedback text-center mt-2 d-block fw-semibold">
+          El código de 6 dígitos ingresado no es correcto. Por favor verifícalo o solicita uno nuevo.
+        </div>
+        {% endif %}
+        <div class="d-flex justify-content-between align-items-center ps-3 pe-3 mt-2">
+          <span class="small text-muted" style="font-size: 0.8rem">¿No recibiste el código?</span>
+          <a
+            href="{% url 'reenviar_otp_clave' %}"
+            id="btn_reenviar_otp"
+            class="fw-bold small text-decoration-none {% if cooldown_restante > 0 %}text-muted pe-none{% else %}link-success{% endif %}"
+            style="font-size: 0.82rem"
+            data-cooldown="{{ cooldown_restante|default:0 }}"
+          >
+            <i class="bi bi-arrow-clockwise me-1"></i>
+            <span id="texto_reenviar">
+              {% if cooldown_restante > 0 %}
+                Reenviar código (<span id="cuenta_regresiva">{{ cooldown_restante }}</span>s)
+              {% else %}
+                Reenviar código
+              {% endif %}
+            </span>
+          </a>
+        </div>
         <p class="small text-muted ps-3 mt-2 mb-0" style="font-size: 0.78rem">
           <i class="bi bi-info-circle me-1"></i>
           El código expira pronto. Revisa también tu carpeta de correo no deseado (spam).

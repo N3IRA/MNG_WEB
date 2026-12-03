@@ -147,7 +147,9 @@
   const btn = document.getElementById('btn_enviar');
   if (form && btn) {
     form.addEventListener('submit', function () {
-      btn.disabled = true;
+      setTimeout(function () {
+        btn.disabled = true;
+      }, 0);
       btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Enviando...';
     });
   }

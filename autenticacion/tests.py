@@ -269,5 +269,207 @@ class RegistroDuplicadosTestCase(TestCase):
                 self.assertIn(campo, form.errors)
 
 
+class RecuperacionClaveFlujoCompletoTestCase(TestCase):
+    """Pruebas integrales y de seguridad para todo el flujo de recuperación de contraseña."""
 
+    def setUp(self):
+        cache.clear()
+        self.client = Client(REMOTE_ADDR='127.0.0.50')
+        self.usuario = Usuario.objects.create_user(
+            username='rec_completo',
+            email='rec_completo@monagua.test',
+            password='OldPassword123!',
+            numero_documento='1055667788',
+            first_name='Lucia',
+            last_name='Torres',
+            is_active=True,
+        )
+        self.inactivo = Usuario.objects.create_user(
+            username='rec_inactivo',
+            email='inactivo@monagua.test',
+            password='OldPassword123!',
+            numero_documento='1055667799',
+            is_active=False,
+        )
 
+    def test_flujo_completo_recuperacion_e_invalidacion_de_un_solo_uso(self):
+        import re
+        mail.outbox.clear()
+
+        # Paso 1: Solicitud inicial
+        r1 = self.client.post(reverse('recuperar_clave'), {
+            'numero_documento': '1055667788',
+            'email': 'rec_completo@monagua.test',
+        })
+        self.assertRedirects(r1, reverse('verificar_otp_clave'))
+        self.assertEqual(len(mail.outbox), 1)
+        otp = self.client.session.get('reset_otp')
+        self.assertRegex(str(otp), r'^\d{6}$')
+
+        # Paso 2: Verificación OTP y envío de enlace
+        r2 = self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
+        self.assertRedirects(r2, reverse('clave_enviada'))
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertNotIn('reset_otp', self.client.session)
+
+        m = re.search(r'(/autenticacion/recuperar-clave/confirmar/[^"\s<]+)', mail.outbox[1].body)
+        self.assertIsNotNone(m)
+        reset_url = m.group(1)
+
+        # Paso 3a: GET formulario válido y rechazo de contraseña < 8 caracteres
+        r3_get = self.client.get(reset_url)
+        self.assertEqual(r3_get.status_code, 200)
+        self.assertTrue(r3_get.context['validlink'])
+
+        r3_corta = self.client.post(reset_url, {
+            'new_password1': 'Abc123',
+            'new_password2': 'Abc123',
+        })
+        self.assertEqual(r3_corta.status_code, 200)
+        self.assertIn('new_password1', r3_corta.context['form'].errors)
+
+        # Paso 3b: Cambio válido de contraseña
+        r3_ok = self.client.post(reset_url, {
+            'new_password1': 'NuevaClave2026!',
+            'new_password2': 'NuevaClave2026!',
+        })
+        self.assertRedirects(r3_ok, reverse('clave_guardada'))
+
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password('NuevaClave2026!'))
+        self.assertFalse(self.usuario.check_password('OldPassword123!'))
+
+        # Puede iniciar sesión con la nueva contraseña
+        self.assertTrue(self.client.login(username='rec_completo', password='NuevaClave2026!'))
+
+        # Replay: el mismo enlace queda invalidado tras el cambio
+        r_replay_get = self.client.get(reset_url)
+        self.assertEqual(r_replay_get.status_code, 200)
+        self.assertFalse(r_replay_get.context['validlink'])
+
+        r_replay_post = self.client.post(reset_url, {
+            'new_password1': 'HijackClave99!',
+            'new_password2': 'HijackClave99!',
+        })
+        self.assertEqual(r_replay_post.status_code, 200)
+        self.assertFalse(r_replay_post.context['validlink'])
+        self.usuario.refresh_from_db()
+        self.assertFalse(self.usuario.check_password('HijackClave99!'))
+
+    def test_validacion_uidb64_manipulado_y_fallback_token(self):
+        import re
+        from django.contrib.auth.tokens import default_token_generator
+        from django.utils.encoding import force_bytes
+        from django.utils.http import urlsafe_base64_encode
+
+        mail.outbox.clear()
+        self.client.post(reverse('recuperar_clave'), {
+            'numero_documento': '1055667788',
+            'email': 'rec_completo@monagua.test',
+        })
+        otp = self.client.session.get('reset_otp')
+        self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
+
+        m = re.search(r'(/autenticacion/recuperar-clave/confirmar/[^"\s<]+)', mail.outbox[1].body)
+        token_firmado = m.group(1).rstrip('/').split('/')[-1]
+
+        # uidb64 manipulado (de otro usuario) no debe aceptar el token firmado
+        uid_otro = urlsafe_base64_encode(force_bytes(self.inactivo.pk))
+        r_uid_fake = self.client.get(reverse('confirmar_clave', kwargs={'uidb64': uid_otro, 'token': token_firmado}))
+        self.assertEqual(r_uid_fake.status_code, 200)
+        self.assertFalse(r_uid_fake.context['validlink'])
+
+        # Token alterado renderiza página amigable con validlink=False (no 400 crudo)
+        uid_real = urlsafe_base64_encode(force_bytes(self.usuario.pk))
+        r_bad = self.client.get(reverse('confirmar_clave', kwargs={'uidb64': uid_real, 'token': 'token-corrupto'}))
+        self.assertEqual(r_bad.status_code, 200)
+        self.assertFalse(r_bad.context['validlink'])
+
+        # Fallback tradicional con default_token_generator funciona para usuario activo
+        tok_std = default_token_generator.make_token(self.usuario)
+        r_std = self.client.get(reverse('confirmar_clave', kwargs={'uidb64': uid_real, 'token': tok_std}))
+        self.assertEqual(r_std.status_code, 200)
+        self.assertTrue(r_std.context['validlink'])
+
+        # Fallback rechaza cuenta inactiva
+        tok_inact = default_token_generator.make_token(self.inactivo)
+        r_inact = self.client.get(reverse('confirmar_clave', kwargs={'uidb64': uid_otro, 'token': tok_inact}))
+        self.assertEqual(r_inact.status_code, 200)
+        self.assertFalse(r_inact.context['validlink'])
+
+    def test_cuenta_inactiva_intentos_expiracion_reenvio_y_ratelimit_get(self):
+        import time
+
+        mail.outbox.clear()
+
+        # Cuenta inactiva rechazada en el paso 1
+        r_inact = self.client.post(reverse('recuperar_clave'), {
+            'numero_documento': '1055667799',
+            'email': 'inactivo@monagua.test',
+        })
+        self.assertEqual(r_inact.status_code, 200)
+        self.assertNotIn('reset_otp', self.client.session)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # GET repetidos no activan el rate limit de envío
+        for _ in range(7):
+            r_get = self.client.get(reverse('recuperar_clave'))
+            self.assertEqual(r_get.status_code, 200)
+            msgs = [str(m) for m in r_get.context['messages']]
+            self.assertNotIn('demasiados códigos', ' '.join(msgs).lower())
+
+        # Límite de 5 intentos incorrectos de OTP
+        self.client.post(reverse('recuperar_clave'), {
+            'numero_documento': '1055667788',
+            'email': 'rec_completo@monagua.test',
+        })
+        for i in range(4):
+            r_err = self.client.post(reverse('verificar_otp_clave'), {'otp': '000000'})
+            self.assertEqual(r_err.status_code, 200)
+            self.assertTrue(r_err.context['error_otp'])
+        r_5 = self.client.post(reverse('verificar_otp_clave'), {'otp': '000000'})
+        self.assertRedirects(r_5, reverse('recuperar_clave'))
+        self.assertNotIn('reset_otp', self.client.session)
+
+        # Reenvío OTP con cooldown de 60s y luego habilitado
+        self.client.post(reverse('recuperar_clave'), {
+            'numero_documento': '1055667788',
+            'email': 'rec_completo@monagua.test',
+        })
+        otp_inicial = self.client.session.get('reset_otp')
+        r_cool = self.client.get(reverse('reenviar_otp_clave'))
+        self.assertRedirects(r_cool, reverse('verificar_otp_clave'))
+        self.assertEqual(self.client.session.get('reset_otp'), otp_inicial)
+
+        # Simular paso de 61s para habilitar reenvío
+        ses = self.client.session
+        ses['reset_otp_time'] = time.time() - 61
+        ses.save()
+        r_reenvio = self.client.get(reverse('reenviar_otp_clave'))
+        self.assertRedirects(r_reenvio, reverse('verificar_otp_clave'))
+        self.assertEqual(len(mail.outbox), 3)
+
+        # Expiración > 600s invalida la sesión OTP
+        ses = self.client.session
+        ses['reset_otp_time'] = time.time() - 605
+        ses.save()
+        r_exp = self.client.get(reverse('verificar_otp_clave'))
+        self.assertRedirects(r_exp, reverse('recuperar_clave'))
+        self.assertNotIn('reset_otp', self.client.session)
+
+    def test_fallo_smtp_en_verificacion_otp_no_confirma_envio(self):
+        from unittest.mock import patch
+
+        mail.outbox.clear()
+        self.client.post(reverse('recuperar_clave'), {
+            'numero_documento': '1055667788',
+            'email': 'rec_completo@monagua.test',
+        })
+        otp = self.client.session.get('reset_otp')
+
+        with patch('autenticacion.views.recuperar_clave.views.send_mail', side_effect=RuntimeError('SMTP caido')):
+            r2 = self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
+
+        self.assertRedirects(r2, reverse('recuperar_clave'))
+        self.assertNotIn('reset_otp', self.client.session)
+        self.assertEqual(len(mail.outbox), 1)

@@ -19,6 +19,7 @@ urlpatterns = [
     # Recuperación de Contraseña con OTP y Enlace
     path('recuperar-clave/', clave_views.recuperar_clave_vista, name='recuperar_clave'),
     path('recuperar-clave/verificar-otp/', clave_views.verificar_otp_recuperar_vista, name='verificar_otp_clave'),
+    path('recuperar-clave/reenviar-otp/', clave_views.reenviar_otp_recuperar_vista, name='reenviar_otp_clave'),
     path('recuperar-clave/enviado/', clave_views.restablecer_clave_enviado_vista, name='clave_enviada'),
     path('recuperar-clave/confirmar/<uidb64>/<token>/', clave_views.restablecer_clave_confirmar_vista, name='confirmar_clave'),
     path('recuperar-clave/guardada/', clave_views.restablecer_clave_guardar_vista, name='clave_guardada'),
