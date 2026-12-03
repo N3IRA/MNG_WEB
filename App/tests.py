@@ -3463,4 +3463,203 @@ class ReportesYExportacionesTests(TestCase):
         self.assertContains(r_reemb, 'btn-export-pdf-trigger')
 
 
+class BackupAccesoYValidacionesTests(TestCase):
+    """Pruebas de permisos y validaciones previas del módulo de respaldo."""
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = Usuario.objects.create_user(
+            username='admin_backup_test',
+            email='admin_backup@monagua.com',
+            password='Password123#',
+            numero_documento='9100001',
+            rol=Usuario.Roles.ADMIN,
+            is_staff=True,
+            is_active=True,
+        )
+        self.admin_inactivo = Usuario.objects.create_user(
+            username='admin_inactivo_backup',
+            email='admin_inactivo_backup@monagua.com',
+            password='Password123#',
+            numero_documento='9100002',
+            rol=Usuario.Roles.ADMIN,
+            is_staff=True,
+            is_active=False,
+        )
+        self.turista = Usuario.objects.create_user(
+            username='turista_backup_test',
+            email='turista_backup@monagua.com',
+            password='Password123#',
+            numero_documento='9100003',
+            rol=Usuario.Roles.CLIENTE,
+            is_staff=False,
+            is_active=True,
+        )
+
+    def test_acceso_restringido_solo_admin_activo(self):
+        from backup.views import es_administrador
+
+        self.assertTrue(es_administrador(self.admin))
+        self.assertFalse(es_administrador(self.admin_inactivo))
+        self.assertFalse(es_administrador(self.turista))
+
+        self.client.force_login(self.turista)
+        r_turista = self.client.get(reverse('backup'))
+        self.assertEqual(r_turista.status_code, 302)
+
+        self.client.force_login(self.admin_inactivo)
+        r_inactivo = self.client.get(reverse('backup'))
+        self.assertEqual(r_inactivo.status_code, 302)
+
+        self.client.force_login(self.admin)
+        r_admin = self.client.get(reverse('backup'))
+        self.assertEqual(r_admin.status_code, 200)
+
+    def test_restaurar_rechaza_extension_invalida_y_sql_vacio(self):
+        self.client.force_login(self.admin)
+
+        archivo_txt = SimpleUploadedFile('malicioso.txt', b'SELECT 1;', content_type='text/plain')
+        r_ext = self.client.post(reverse('restaurar_datos'), {'archivo': archivo_txt})
+        self.assertEqual(r_ext.status_code, 400)
+        self.assertIn('extensión .sql', r_ext.json()['error'])
+
+        archivo_vacio = SimpleUploadedFile('vacio.sql', b'   \n\t  ', content_type='application/sql')
+        r_vacio = self.client.post(reverse('restaurar_datos'), {'archivo': archivo_vacio})
+        self.assertEqual(r_vacio.status_code, 400)
+        self.assertIn('vacío', r_vacio.json()['error'])
+
+
+from django.test import SimpleTestCase
+
+
+class BackupYRestauracionEndToEndTests(SimpleTestCase):
+    """Pruebas integrales de generación, restauración y copias automáticas sobre SQLite temporal."""
+
+    databases = {'default'}
+
+    def test_ciclo_completo_backup_restauracion_validacion_esquema_y_comando_automatico(self):
+        import os
+        import shutil
+        import tempfile
+        from io import StringIO
+        from pathlib import Path
+        from django.conf import settings
+        from django.core.management import call_command
+        from django.db import connections
+
+        tmpdir = tempfile.mkdtemp(prefix='monagua_backup_test_')
+        ruta_db = os.path.join(tmpdir, 'test_backup.sqlite3')
+        orig_setting_name = settings.DATABASES['default']['NAME']
+        orig_conn_name = connections['default'].settings_dict['NAME']
+        orig_connection = connections['default'].connection
+
+        try:
+            connections['default'].connection = None
+            settings.DATABASES['default']['NAME'] = ruta_db
+            connections['default'].settings_dict['NAME'] = ruta_db
+
+            call_command('migrate', verbosity=0)
+
+            admin = Usuario.objects.create_user(
+                username='admin_e2e_backup',
+                email='admin_e2e@monagua.com',
+                password='Password123#',
+                numero_documento='9100004',
+                rol=Usuario.Roles.ADMIN,
+                is_staff=True,
+                is_active=True,
+            )
+            cat_original = Categoria.objects.create(nombre='Aventura Backup')
+            Paquete.objects.create(
+                nombre='Tour Cascada Backup',
+                descripcion='Paquete verificado en respaldo',
+                categoria=cat_original,
+                punto_encuentro='Parque Central',
+                hora_encuentro='08:00:00',
+                dias_duracion=1,
+                noches_duracion=0,
+            )
+
+            client = Client()
+            client.force_login(admin)
+
+            # 1. Generar respaldo descargable
+            r_backup = client.post(reverse('backup'), {'accion': 'backup_completo'})
+            self.assertEqual(
+                r_backup.status_code,
+                200,
+                f"{r_backup.content.decode('utf-8', errors='replace')} | "
+                f"conn_name={connections['default'].settings_dict.get('NAME')} | "
+                f"exists_ruta={os.path.exists(ruta_db)}",
+            )
+            self.assertIn('application/sql', r_backup['Content-Type'])
+            contenido_sql = r_backup.content
+            self.assertIn(b'Aventura Backup', contenido_sql)
+            self.assertIn(b'Tour Cascada Backup', contenido_sql)
+
+            # 2. Alterar la base: borrar datos originales e insertar dato intruso
+            Paquete.objects.all().delete()
+            Categoria.objects.all().delete()
+            Categoria.objects.create(nombre='Categoria Intrusa')
+            self.assertEqual(Paquete.objects.count(), 0)
+            self.assertTrue(Categoria.objects.filter(nombre='Categoria Intrusa').exists())
+
+            # 3. Rechazar .sql sin esquema esencial de Monagua
+            sql_incompleto = SimpleUploadedFile(
+                'incompleto.sql',
+                b'CREATE TABLE tabla_ajena (id INTEGER PRIMARY KEY); INSERT INTO tabla_ajena VALUES (1);',
+                content_type='application/sql',
+            )
+            r_rechazo = client.post(reverse('restaurar_datos'), {'archivo': sql_incompleto})
+            self.assertEqual(r_rechazo.status_code, 400)
+            self.assertIn('tablas esenciales', r_rechazo.json()['error'])
+            self.assertTrue(Categoria.objects.filter(nombre='Categoria Intrusa').exists())
+
+            # 4. Restaurar copia válida y comprobar recuperación exacta
+            sql_valido = SimpleUploadedFile(
+                'respaldo_valido.sql',
+                contenido_sql,
+                content_type='application/sql',
+            )
+            r_restore = client.post(reverse('restaurar_datos'), {'archivo': sql_valido})
+            self.assertEqual(r_restore.status_code, 200)
+            self.assertTrue(r_restore.json().get('exito'))
+
+            self.assertTrue(Categoria.objects.filter(nombre='Aventura Backup').exists())
+            self.assertTrue(Paquete.objects.filter(nombre='Tour Cascada Backup').exists())
+            self.assertFalse(Categoria.objects.filter(nombre='Categoria Intrusa').exists())
+
+            # Verificar carpeta ordenada backups/pre_restore sin contaminar raíz de BD
+            carpeta_preventiva = Path(tmpdir) / 'backups' / 'pre_restore'
+            self.assertTrue(carpeta_preventiva.exists())
+            self.assertEqual(len(list(carpeta_preventiva.glob('*.bak'))), 1)
+            self.assertEqual(list(Path(tmpdir).glob('*.pre_restore_*.bak')), [])
+
+            # 5. Probar comando de respaldo automático y rotación (--keep 2)
+            carpeta_auto = Path(tmpdir) / 'backups' / 'automaticos'
+            for _ in range(3):
+                salida = StringIO()
+                call_command(
+                    'generar_respaldo_automatico',
+                    output_dir=str(carpeta_auto),
+                    keep=2,
+                    stdout=salida,
+                )
+                self.assertIn('Respaldo automático generado:', salida.getvalue())
+
+            archivos_auto = sorted(carpeta_auto.glob('auto_backup_*.sql'))
+            self.assertEqual(len(archivos_auto), 2)
+            ultimo_sql = archivos_auto[-1].read_text(encoding='utf-8')
+            self.assertIn('Tour Cascada Backup', ultimo_sql)
+        finally:
+            if connections['default'].connection is not None:
+                connections['default'].connection.close()
+                connections['default'].connection = None
+            settings.DATABASES['default']['NAME'] = orig_setting_name
+            connections['default'].settings_dict['NAME'] = orig_conn_name
+            connections['default'].connection = orig_connection
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+
 

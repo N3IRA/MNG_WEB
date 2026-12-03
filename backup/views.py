@@ -16,12 +16,30 @@ from django.views.decorators.http import require_http_methods
 from App.utils import crear_notificacion_sistema
 
 
+TABLAS_ESENCIALES_RESPALDO = (
+    'App_usuario',
+    'App_paquete',
+    'App_reserva',
+    'django_migrations',
+)
+MAX_PRE_RESTORE_BACKUPS = 5
+
+
 def es_administrador(user):
-    return user.is_authenticated and (user.is_staff or getattr(user, 'rol', None) == 1)
+    return (
+        user.is_authenticated
+        and user.is_active
+        and (user.is_staff or getattr(user, 'rol', None) == 1)
+    )
+
+
+def obtener_config_bd():
+    """Retorna la configuración de la conexión por defecto activa en Django."""
+    return connections['default'].settings_dict
 
 
 def obtener_motor():
-    engine = settings.DATABASES['default']['ENGINE']
+    engine = obtener_config_bd()['ENGINE']
     if 'postgresql' in engine:
         return 'postgresql'
     if 'sqlite' in engine:
@@ -33,7 +51,7 @@ def obtener_motor():
 
 def probar_conexion():
     motor = obtener_motor()
-    db = settings.DATABASES['default']
+    db = obtener_config_bd()
 
     if motor == 'sqlite':
         return os.path.exists(str(db['NAME']))
@@ -147,6 +165,9 @@ def restaurar_datos(request):
         except UnicodeDecodeError:
             return JsonResponse({'error': 'El archivo SQL no tiene una codificación válida'}, status=400)
 
+    if not contenido_sql.strip():
+        return JsonResponse({'error': 'El archivo SQL está vacío'}, status=400)
+
     try:
         motor = obtener_motor()
         if motor == 'postgresql':
@@ -179,12 +200,13 @@ def restaurar_datos(request):
         return JsonResponse({'error': f'Error al restaurar: {detalle}'}, status=400)
 
 
-def descargar_backup_postgresql():
+def generar_sql_postgresql():
+    """Genera el script SQL plano del respaldo actual de PostgreSQL."""
     pg_dump = ejecutable_postgres('pg_dump')
     if not pg_dump:
         raise Exception('No se encontró pg_dump. Instala PostgreSQL o agrega su carpeta bin al PATH.')
 
-    db = settings.DATABASES['default']
+    db = obtener_config_bd()
     cmd = [
         pg_dump,
         '--host', db['HOST'] or 'localhost',
@@ -203,15 +225,12 @@ def descargar_backup_postgresql():
     resultado = subprocess.run(cmd, capture_output=True, text=True, env=env, timeout=120)
     if resultado.returncode != 0:
         raise Exception(resultado.stderr.strip() or 'PostgreSQL no pudo crear el respaldo')
-
-    fecha = datetime.now().strftime('%Y%m%d_%H%M%S')
-    response = HttpResponse(resultado.stdout, content_type='application/sql; charset=utf-8')
-    response['Content-Disposition'] = f'attachment; filename="backup_postgresql_{fecha}.sql"'
-    return response
+    return resultado.stdout
 
 
-def descargar_backup_sqlite():
-    db = settings.DATABASES['default']
+def generar_sql_sqlite():
+    """Genera el volcado SQL completo de la base de datos SQLite activa."""
+    db = obtener_config_bd()
     ruta = str(db['NAME'])
     connection.close()
 
@@ -223,10 +242,31 @@ def descargar_backup_sqlite():
             '-- Motor: SQLite',
         ]
         lineas.extend(con.iterdump())
-        contenido = '\n'.join(lineas)
+        return '\n'.join(lineas)
     finally:
         con.close()
 
+
+def generar_sql_respaldo():
+    """Genera el respaldo SQL según el motor configurado y retorna (motor, sql)."""
+    motor = obtener_motor()
+    if motor == 'postgresql':
+        return motor, generar_sql_postgresql()
+    if motor == 'sqlite':
+        return motor, generar_sql_sqlite()
+    raise Exception(f'Motor de base de datos no soportado para respaldo: {motor}')
+
+
+def descargar_backup_postgresql():
+    contenido = generar_sql_postgresql()
+    fecha = datetime.now().strftime('%Y%m%d_%H%M%S')
+    response = HttpResponse(contenido, content_type='application/sql; charset=utf-8')
+    response['Content-Disposition'] = f'attachment; filename="backup_postgresql_{fecha}.sql"'
+    return response
+
+
+def descargar_backup_sqlite():
+    contenido = generar_sql_sqlite()
     fecha = datetime.now().strftime('%Y%m%d_%H%M%S')
     response = HttpResponse(contenido, content_type='application/sql; charset=utf-8')
     response['Content-Disposition'] = f'attachment; filename="backup_sqlite_{fecha}.sql"'
@@ -241,13 +281,17 @@ def restaurar_postgresql(contenido_sql):
     if not contenido_sql.strip():
         raise Exception('El archivo SQL está vacío')
 
-    db = settings.DATABASES['default']
+    if not contenido_sql.strip():
+        raise Exception('El archivo SQL está vacío.')
+
+    db = obtener_config_bd()
     cmd = [
         psql,
         '--host', db['HOST'] or 'localhost',
         '--port', str(db['PORT'] or '5432'),
         '--username', db['USER'],
         '--dbname', db['NAME'],
+        '--single-transaction',
         '--set=ON_ERROR_STOP=1',
         '--no-psqlrc',
     ]
@@ -278,7 +322,7 @@ def restaurar_sqlite(contenido_sql):
     ):
         raise Exception('El archivo está vacío o no contiene instrucciones SQL')
 
-    db = settings.DATABASES['default']
+    db = obtener_config_bd()
     ruta_original = str(db['NAME'])
     connections.close_all()
 
@@ -295,12 +339,36 @@ def restaurar_sqlite(contenido_sql):
             integridad = con_temporal.execute('PRAGMA integrity_check').fetchone()
             if not integridad or integridad[0] != 'ok':
                 raise Exception(f'La copia restaurada no pasó la integridad: {integridad}')
+
+            tablas_presentes = {
+                fila[0]
+                for fila in con_temporal.execute(
+                    "SELECT name FROM sqlite_master WHERE type='table'"
+                ).fetchall()
+            }
+            faltantes = [t for t in TABLAS_ESENCIALES_RESPALDO if t not in tablas_presentes]
+            if faltantes:
+                raise Exception(
+                    'El archivo SQL no contiene una copia completa válida del sistema '
+                    f'(faltan tablas esenciales: {", ".join(faltantes)}).'
+                )
         finally:
             con_temporal.close()
 
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-        copia_seguridad = f'{ruta_original}.pre_restore_{timestamp}.bak'
-        shutil.copy2(ruta_original, copia_seguridad)
+        carpeta_preventiva = os.path.join(directorio, 'backups', 'pre_restore')
+        os.makedirs(carpeta_preventiva, exist_ok=True)
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
+        copia_seguridad = os.path.join(carpeta_preventiva, f'pre_restore_{timestamp}.bak')
+        if os.path.exists(ruta_original):
+            shutil.copy2(ruta_original, copia_seguridad)
+            copias_previas = sorted(
+                f for f in os.listdir(carpeta_preventiva) if f.endswith('.bak')
+            )
+            for copia_vieja in copias_previas[:-MAX_PRE_RESTORE_BACKUPS]:
+                try:
+                    os.remove(os.path.join(carpeta_preventiva, copia_vieja))
+                except OSError:
+                    pass
 
         ultimo_error = None
         for intento in range(8):

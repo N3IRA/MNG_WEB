@@ -475,8 +475,18 @@
       }).then(async function (response) {
         const contentType = response.headers.get('content-type') || '';
         if (!response.ok) {
-          const data = await response.json();
-          throw new Error(data.error || 'No fue posible crear el respaldo.');
+          let mensajeError = `No fue posible crear el respaldo (HTTP ${response.status}).`;
+          if (contentType.includes('application/json')) {
+            try {
+              const data = await response.json();
+              if (data && data.error) {
+                mensajeError = data.error;
+              }
+            } catch (e) {
+              // Mantener mensaje por defecto si el JSON no es válido
+            }
+          }
+          throw new Error(mensajeError);
         }
         if (!contentType.includes('application/sql')) {
           throw new Error('El servidor no devolvió un archivo SQL válido.');
