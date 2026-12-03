@@ -71,10 +71,10 @@
     <!-- Botón de Acción Principal -->
     <div class="d-grid gap-2 pt-1 mb-4" data-aos="fade-up" data-aos-delay="200">
       <a
-        href="{% url 'login' %}"
+        href="{% if user.is_authenticated %}{% url 'configuracion_usuario' %}{% else %}{% url 'login' %}{% endif %}"
         class="btn btn-success rounded-pill py-3 fw-bold shadow-sm"
       >
-        Iniciar sesión ahora
+        {% if user.is_authenticated %}Volver a Configuración{% else %}Iniciar sesión ahora{% endif %}
       </a>
     </div>
 

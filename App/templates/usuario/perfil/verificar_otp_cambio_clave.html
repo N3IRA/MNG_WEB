@@ -1,0 +1,116 @@
+{% extends "usuario/base-turista-dashboard.html" %}
+{% load static %}
+
+{% block title %}Verificar Cambio de Contraseña | Monagua{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0 px-md-3 py-3">
+  {% include 'partials/alertas_inline.html' %}
+
+  <div class="row justify-content-center">
+    <div class="col-12 col-md-8 col-lg-6 col-xl-5">
+      <div class="card border-0 shadow-sm rounded-4 bg-white p-4 p-md-5">
+
+        <!-- Botón de retroceso a Configuración -->
+        <div class="mb-3">
+          <a
+            href="{% url 'configuracion_usuario' %}"
+            class="btn btn-light rounded-circle d-inline-flex align-items-center justify-content-center border shadow-xs"
+            style="width: 38px; height: 38px"
+            title="Volver a Configuración y Seguridad"
+          >
+            <i class="bi bi-chevron-left text-dark"></i>
+          </a>
+        </div>
+
+        <!-- Cabecera de seguridad -->
+        <div class="mb-4">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25 rounded-pill px-3 py-1 fw-bold small">
+              <i class="bi bi-shield-lock-fill me-1"></i> Seguridad de la Cuenta
+            </span>
+          </div>
+          <h1 class="h4 fw-bold text-dark mb-2">Confirma tu identidad</h1>
+          <p class="text-muted small fw-medium mb-0">
+            Para aplicar el cambio de contraseña, hemos enviado un código de seguridad de 6 dígitos a <br />
+            <strong class="text-dark">{{ email_oculto }}</strong>
+          </p>
+        </div>
+
+        <!-- Formulario OTP (reutilizando otp.js de registro/recuperación) -->
+        <form method="POST" action="">
+          {% csrf_token %}
+
+          <div class="mb-4">
+            <label for="otp_input" class="form-label small fw-semibold text-secondary ps-3 mb-1">
+              Código de seguridad (OTP)
+            </label>
+            <input
+              type="text"
+              id="otp_input"
+              name="otp"
+              class="form-control rounded-pill py-3 px-4 text-center fs-3 fw-bold tracking-wider {% if error_otp %}is-invalid border-danger{% endif %}"
+              placeholder="000000"
+              maxlength="6"
+              pattern="\d{6}"
+              title="Debe contener exactamente 6 números"
+              required
+              autofocus
+              autocomplete="one-time-code"
+              style="letter-spacing: 0.3em;"
+            />
+            {% if error_otp %}
+            <div class="invalid-feedback text-center mt-2 d-block fw-semibold">
+              El código de 6 dígitos ingresado no es correcto. Por favor verifícalo o solicita uno nuevo.
+            </div>
+            {% endif %}
+
+            <div class="d-flex justify-content-between align-items-center ps-3 pe-3 mt-2">
+              <span class="small text-muted" style="font-size: 0.8rem">¿No recibiste el código?</span>
+              <a
+                href="{% url 'reenviar_otp_cambio_clave' %}"
+                id="btn_reenviar_otp"
+                class="fw-bold small text-decoration-none {% if cooldown_restante > 0 %}text-muted pe-none{% else %}link-success{% endif %}"
+                style="font-size: 0.82rem"
+                data-cooldown="{{ cooldown_restante|default:0 }}"
+              >
+                <i class="bi bi-arrow-clockwise me-1"></i>
+                <span id="texto_reenviar">
+                  {% if cooldown_restante > 0 %}
+                    Reenviar código (<span id="cuenta_regresiva">{{ cooldown_restante }}</span>s)
+                  {% else %}
+                    Reenviar código
+                  {% endif %}
+                </span>
+              </a>
+            </div>
+            <p class="small text-muted ps-3 mt-2 mb-0" style="font-size: 0.78rem">
+              <i class="bi bi-info-circle me-1"></i>
+              El código expira en 10 minutos. Tu sesión permanecerá activa tras actualizar la contraseña.
+            </p>
+          </div>
+
+          <div class="d-grid gap-2 pt-1">
+            <button
+              type="submit"
+              id="btn_verificar"
+              class="btn btn-success rounded-pill py-3 fw-bold shadow-sm"
+            >
+              Confirmar y Cambiar Contraseña
+            </button>
+            <a
+              href="{% url 'configuracion_usuario' %}"
+              class="btn btn-light rounded-pill py-3 fw-semibold text-secondary border-0 shadow-sm text-center"
+            >
+              Cancelar y volver a Configuración
+            </a>
+          </div>
+        </form>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{% static 'js/auth/otp.js' %}"></script>
+{% endblock %}

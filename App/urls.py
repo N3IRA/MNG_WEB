@@ -37,6 +37,8 @@ urlpatterns = [
     path('panel-rapido/', usuario_views.panel_rapido_view, name='panel_rapido'),
     path('perfil/', usuario_views.perfil_turista_view, name='perfil_detalles'),
     path('configuracion/', usuario_views.configuracion_usuario_view, name='configuracion_usuario'),
+    path('configuracion/cambiar-clave/verificar-otp/', usuario_views.verificar_otp_cambio_clave_view, name='verificar_otp_cambio_clave'),
+    path('configuracion/cambiar-clave/reenviar-otp/', usuario_views.reenviar_otp_cambio_clave_view, name='reenviar_otp_cambio_clave'),
 
     # Chat API Condy
     path('api/chat/', condy_chat_api, name='api_chat'),

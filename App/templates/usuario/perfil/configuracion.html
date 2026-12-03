@@ -3,6 +3,10 @@
 
 {% block title %}Centro de Configuración y Seguridad | Monagua{% endblock %}
 
+{% block extra_head %}
+<script defer src="{% static 'js/librerias/alpine.min.js' %}"></script>
+{% endblock %}
+
 {% block content %}
 <div class="container-fluid px-0 px-md-3 py-2">
 
@@ -69,48 +73,70 @@
               </span>
             </div>
 
-            <form method="POST">
+            <form method="POST" id="formCambiarClave" novalidate>
               {% csrf_token %}
               <input type="hidden" name="accion" value="cambiar_clave" />
 
-              <div class="mb-3">
-                <label for="current_password" class="form-label small fw-semibold text-secondary mb-1">Contraseña Actual</label>
-                <div class="input-group">
-                  <span class="input-group-text bg-light border-end-0 rounded-start-3"><i class="bi bi-lock text-muted"></i></span>
-                  <input type="password" name="current_password" id="current_password" class="form-control border-start-0 border-end-0 py-2.5" placeholder="Ingresa tu clave actual" required />
-                  <button type="button" class="btn btn-light border border-start-0 rounded-end-3 text-muted" onclick="togglePasswordVisibility('current_password', this)">
-                    <i class="bi bi-eye"></i>
-                  </button>
+              <!-- Contraseña Actual + Enlace de restablecimiento por si la olvidó -->
+              <div class="mb-3" x-data="{ showCurrent: false }">
+                <div class="d-flex justify-content-between align-items-center px-3 mb-1">
+                  <label for="current_password" class="form-label small fw-semibold text-secondary mb-0">
+                    Contraseña actual
+                  </label>
+                  <a
+                    href="{% url 'recuperar_clave' %}?origen=configuracion"
+                    class="small fw-semibold text-success text-decoration-none"
+                    style="font-size: 0.8rem;"
+                    title="Restablecer contraseña mediante código OTP si no recuerdas la actual"
+                  >
+                    <i class="bi bi-key me-1"></i>¿Olvidaste tu contraseña actual?
+                  </a>
+                </div>
+                <div class="position-relative">
+                  <input
+                    :type="showCurrent ? 'text' : 'password'"
+                    name="current_password"
+                    id="current_password"
+                    class="form-control rounded-pill py-3 px-4 pe-5 {% if form_clave.current_password.errors %}is-invalid{% endif %}"
+                    placeholder="Ingresa tu contraseña actual"
+                    autocomplete="current-password"
+                    required
+                  />
+                  <i
+                    class="bi position-absolute top-50 end-0 translate-middle-y me-4 text-secondary"
+                    :class="showCurrent ? 'bi-eye-slash' : 'bi-eye'"
+                    @click="showCurrent = !showCurrent"
+                    style="cursor: pointer; z-index: 5"
+                    title="Mostrar/ocultar contraseña"
+                  ></i>
+                </div>
+                {% if form_clave.current_password.errors %}
+                <div class="invalid-feedback ms-3 d-block" data-server-error="true">
+                  {{ form_clave.current_password.errors.0 }}
+                </div>
+                {% endif %}
+              </div>
+
+              <!-- Reutilización del componente de Contraseña Segura de Registro (Alpine.js) -->
+              {% include 'autenticacion/partials/campos_password_segura.html' with pass1_id='pass1' pass2_id='pass2' pass1_name='new_password' pass2_name='confirm_password' pass1_label='Nueva contraseña' pass2_label='Confirmar nueva contraseña' pass1_errors=form_clave.new_password.errors pass2_errors=form_clave.confirm_password.errors %}
+
+              <div class="alert alert-light border rounded-4 d-flex align-items-start gap-2 small text-secondary mb-4" role="note">
+                <i class="bi bi-envelope-check-fill text-success mt-1 flex-shrink-0"></i>
+                <div>
+                  <strong>Verificación de seguridad:</strong> al continuar, enviaremos un código OTP de 6 dígitos a tu correo registrado para confirmar el cambio de contraseña sin cerrar tu sesión actual.
                 </div>
               </div>
 
-              <div class="mb-3">
-                <label for="new_password" class="form-label small fw-semibold text-secondary mb-1">Nueva Contraseña</label>
-                <div class="input-group">
-                  <span class="input-group-text bg-light border-end-0 rounded-start-3"><i class="bi bi-shield-lock text-muted"></i></span>
-                  <input type="password" name="new_password" id="new_password" class="form-control border-start-0 border-end-0 py-2.5" placeholder="Mínimo 6 caracteres" minlength="6" required />
-                  <button type="button" class="btn btn-light border border-start-0 rounded-end-3 text-muted" onclick="togglePasswordVisibility('new_password', this)">
-                    <i class="bi bi-eye"></i>
-                  </button>
-                </div>
-                <small class="text-muted d-block mt-1">Usa al menos 6 caracteres con números y letras combinados.</small>
-              </div>
-
-              <div class="mb-4">
-                <label for="confirm_password" class="form-label small fw-semibold text-secondary mb-1">Confirmar Nueva Contraseña</label>
-                <div class="input-group">
-                  <span class="input-group-text bg-light border-end-0 rounded-start-3"><i class="bi bi-check2-circle text-muted"></i></span>
-                  <input type="password" name="confirm_password" id="confirm_password" class="form-control border-start-0 border-end-0 py-2.5" placeholder="Vuelve a escribir la nueva clave" minlength="6" required />
-                  <button type="button" class="btn btn-light border border-start-0 rounded-end-3 text-muted" onclick="togglePasswordVisibility('confirm_password', this)">
-                    <i class="bi bi-eye"></i>
-                  </button>
-                </div>
-              </div>
-
-              <div class="d-flex justify-content-end pt-3 border-top">
-                <button type="submit" class="btn btn-primary rounded-3 px-5 py-2.5 fw-bold shadow-sm d-inline-flex align-items-center gap-2">
+              <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-3 pt-3 border-top">
+                <a
+                  href="{% url 'recuperar_clave' %}?origen=configuracion"
+                  class="small fw-semibold text-muted text-decoration-none"
+                >
+                  <i class="bi bi-shield-exclamation me-1 text-success"></i>Restablecer sin contraseña actual
+                </a>
+                <button type="submit" id="btnActualizarClave" class="btn btn-success rounded-pill px-5 py-2.5 fw-bold shadow-sm d-inline-flex align-items-center justify-content-center gap-2">
                   <i class="bi bi-shield-lock-fill"></i>
-                  <span>Actualizar Contraseña</span>
+                  <span>Continuar y Verificar OTP</span>
                 </button>
               </div>
             </form>
@@ -470,20 +496,86 @@
 
 </div>
 
-<!-- Script interactivo para mostrar/ocultar contraseñas -->
+<!-- Validación en cliente y protección de doble envío (reutilizando lógica de registro) -->
 <script>
-function togglePasswordVisibility(inputId, btn) {
-  const input = document.getElementById(inputId);
-  const icon = btn.querySelector('i');
-  if (input.type === 'password') {
-    input.type = 'text';
-    icon.classList.remove('bi-eye');
-    icon.classList.add('bi-eye-slash');
-  } else {
-    input.type = 'password';
-    icon.classList.remove('bi-eye-slash');
-    icon.classList.add('bi-eye');
-  }
-}
+document.addEventListener('DOMContentLoaded', function () {
+  const form = document.getElementById('formCambiarClave');
+  const btnSubmit = document.getElementById('btnActualizarClave');
+  const currentPass = document.getElementById('current_password');
+  const pass1 = document.getElementById('pass1');
+  const pass2 = document.getElementById('pass2');
+  if (!form) return;
+
+  let enviando = false;
+
+  form.addEventListener('input', function (e) {
+    const target = e.target;
+    if (!target || !target.matches('input')) return;
+    target.classList.remove('is-invalid');
+    const bloque = target.closest('.mb-3, .mt-3');
+    if (bloque) {
+      bloque.querySelectorAll('[data-server-error="true"]').forEach(function (el) {
+        el.remove();
+      });
+    }
+  });
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted || enviando) {
+      enviando = false;
+      if (btnSubmit) {
+        btnSubmit.disabled = false;
+        btnSubmit.innerHTML = '<i class="bi bi-shield-lock-fill"></i><span>Continuar y Verificar OTP</span>';
+      }
+    }
+  });
+
+  form.addEventListener('submit', function (e) {
+    if (enviando) {
+      e.preventDefault();
+      return false;
+    }
+
+    if (currentPass && !currentPass.value.trim()) {
+      e.preventDefault();
+      currentPass.classList.add('is-invalid');
+      currentPass.focus();
+      return false;
+    }
+
+    if (pass1 && pass2) {
+      const p1 = pass1.value;
+      const p2 = pass2.value;
+      const tiposCumplidos =
+        (/[A-Z]/.test(p1) ? 1 : 0) +
+        (/[a-z]/.test(p1) ? 1 : 0) +
+        (/[0-9]/.test(p1) ? 1 : 0) +
+        (/[@$!%*?&._\-#]/.test(p1) ? 1 : 0);
+      const cumpleNivelMedio = p1.length >= 8 && tiposCumplidos >= 2;
+
+      if (!cumpleNivelMedio) {
+        e.preventDefault();
+        pass1.classList.add('is-invalid');
+        pass1.focus();
+        return false;
+      }
+
+      if (p1 !== p2) {
+        e.preventDefault();
+        pass2.classList.add('is-invalid');
+        pass2.focus();
+        return false;
+      }
+    }
+
+    enviando = true;
+    if (btnSubmit) {
+      setTimeout(function () {
+        btnSubmit.disabled = true;
+        btnSubmit.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Enviando código OTP...';
+      }, 0);
+    }
+  });
+});
 </script>
 {% endblock %}

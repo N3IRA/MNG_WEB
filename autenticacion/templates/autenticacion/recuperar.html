@@ -24,10 +24,10 @@
     <!-- Botón de retroceso estilo Meta -->
     <div class="mb-3" data-aos="fade-right" data-aos-delay="50">
       <a
-        href="{% url 'login' %}"
+        href="{% if desde_configuracion %}{% url 'configuracion_usuario' %}{% else %}{% url 'login' %}{% endif %}"
         class="btn btn-light rounded-circle d-inline-flex align-items-center justify-content-center border shadow-xs"
         style="width: 38px; height: 38px"
-        title="Volver al inicio de sesión"
+        title="{% if desde_configuracion %}Volver a Configuración{% else %}Volver al inicio de sesión{% endif %}"
       >
         <i class="bi bi-chevron-left text-dark"></i>
       </a>
@@ -48,7 +48,7 @@
       </div>
       <h1 class="h3 fw-bold text-dark mb-2">Recuperar contraseña</h1>
       <p class="text-muted small fw-medium mb-0">
-        Ingresa los datos de tu cuenta para verificar tu identidad y recibir un código de seguridad para restablecer tu contraseña.
+        Ingresa el correo electrónico asociado a tu cuenta para recibir un código de seguridad y restablecer tu contraseña.
       </p>
     </div>
 
@@ -56,30 +56,8 @@
     <form method="POST" action="">
       {% csrf_token %}
 
-      <!-- Sección: Número de Documento -->
-      <div class="mb-3" data-aos="fade-up" data-aos-delay="150">
-        <label for="documento_input" class="form-label small fw-semibold text-secondary ps-3 mb-1">
-          Número de documento
-        </label>
-        <input
-          type="text"
-          name="numero_documento"
-          id="documento_input"
-          value="{{ form.numero_documento.value|default:'' }}"
-          class="form-control rounded-pill py-3 px-4 {% if form.numero_documento.errors %}is-invalid{% endif %}"
-          placeholder="1000000000"
-          maxlength="10"
-          required
-          autofocus
-          oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 10)"
-        />
-        {% if form.numero_documento.errors %}
-        <div class="invalid-feedback ms-3">{{ form.numero_documento.errors.0 }}</div>
-        {% endif %}
-      </div>
-
       <!-- Sección: Correo Electrónico -->
-      <div class="mb-4" data-aos="fade-up" data-aos-delay="200">
+      <div class="mb-4" data-aos="fade-up" data-aos-delay="150">
         <label for="email_input" class="form-label small fw-semibold text-secondary ps-3 mb-1">
           Correo electrónico
         </label>
@@ -91,6 +69,7 @@
           class="form-control rounded-pill py-3 px-4 {% if form.email.errors %}is-invalid{% endif %}"
           placeholder="aventura@monagua.com"
           required
+          autofocus
         />
         {% if form.email.errors %}
         <div class="invalid-feedback ms-3">{{ form.email.errors.0 }}</div>
@@ -110,10 +89,10 @@
           Enviar Código de Recuperación
         </button>
         <a
-          href="{% url 'login' %}"
+          href="{% if desde_configuracion %}{% url 'configuracion_usuario' %}{% else %}{% url 'login' %}{% endif %}"
           class="btn btn-light rounded-pill py-3 fw-semibold text-secondary border-0 shadow-sm text-center"
         >
-          Volver al inicio de sesión
+          {% if desde_configuracion %}Volver a Configuración{% else %}Volver al inicio de sesión{% endif %}
         </a>
       </div>
     </form>

@@ -5,6 +5,7 @@ import secrets
 import time
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
 from django.core.mail import send_mail
@@ -76,18 +77,40 @@ def _enviar_correo_otp_recuperacion(email, otp):
 @ratelimit(key='ip', rate='5/m', method='POST', block=False)
 def recuperar_clave_vista(request):
     """
-    Inicia el flujo de recuperación de contraseña validando documento y correo de cuenta activa.
+    Inicia el flujo de recuperación de contraseña validando el correo de una cuenta activa.
     Genera un código OTP de 6 dígitos y lo envía por correo electrónico.
+    Si el usuario ya está autenticado e ingresa desde Configuración, prellena su correo
+    y restringe la recuperación a su propia cuenta activa.
     Protegido con rate-limiting sobre POST para evitar spam o abuso.
     """
+    if request.user.is_authenticated:
+        if request.GET.get('origen') == 'configuracion':
+            request.session['reset_origen'] = 'configuracion'
+    else:
+        request.session.pop('reset_origen', None)
+
+    desde_configuracion = bool(
+        request.user.is_authenticated and request.session.get('reset_origen') == 'configuracion'
+    )
+
     if request.method == 'POST' and getattr(request, 'limited', False):
         messages.error(request, "Has solicitado demasiados códigos de recuperación. Por favor espera unos minutos.")
-        return render(request, 'autenticacion/recuperar.html', {'form': RecuperacionPersonalizadaForm()})
+        return render(request, 'autenticacion/recuperar.html', {
+            'form': RecuperacionPersonalizadaForm(),
+            'desde_configuracion': desde_configuracion,
+        })
 
     if request.method == 'POST':
         form = RecuperacionPersonalizadaForm(request.POST)
         if form.is_valid():
             usuario = form.cleaned_data['usuario_encontrado']
+            if desde_configuracion and usuario.pk != request.user.pk:
+                messages.error(request, 'El correo electrónico ingresado debe corresponder a la cuenta con la que iniciaste sesión.')
+                return render(request, 'autenticacion/recuperar.html', {
+                    'form': form,
+                    'desde_configuracion': desde_configuracion,
+                })
+
             email = usuario.email
             otp = _generar_otp_seguro()
 
@@ -112,18 +135,27 @@ def recuperar_clave_vista(request):
             if errores_no_campo:
                 messages.error(request, str(errores_no_campo[0]))
             else:
-                messages.error(request, 'Por favor verifica el número de documento y el correo electrónico ingresados.')
+                messages.error(request, 'Por favor verifica el correo electrónico ingresado.')
     else:
-        form = RecuperacionPersonalizadaForm()
+        if desde_configuracion:
+            form = RecuperacionPersonalizadaForm(initial={
+                'email': getattr(request.user, 'email', ''),
+            })
+        else:
+            form = RecuperacionPersonalizadaForm()
 
-    return render(request, 'autenticacion/recuperar.html', {'form': form})
+    return render(request, 'autenticacion/recuperar.html', {
+        'form': form,
+        'desde_configuracion': desde_configuracion,
+    })
 
 
 def verificar_otp_recuperar_vista(request):
     """
     Valida el código OTP ingresado para la recuperación de contraseña.
     Al ser correcto, genera un token criptográfico de un solo uso ligado al estado
-    de la cuenta y envía el enlace al correo para establecer la nueva contraseña.
+    de la cuenta y redirige directamente al formulario para establecer la nueva contraseña
+    sin enviar un segundo correo electrónico.
     Incluye un límite estricto de 5 intentos para mitigar fuerza bruta.
     """
     if 'reset_email' not in request.session or 'reset_otp' not in request.session or 'reset_user_id' not in request.session:
@@ -165,35 +197,9 @@ def verificar_otp_recuperar_vista(request):
                 salt='password-reset-salt',
             )
 
-            contexto_correo = {
-                'user': usuario,
-                'uid': uid,
-                'token': token_firmado,
-                'protocol': 'https' if request.is_secure() else 'http',
-                'domain': request.get_host(),
-            }
-            asunto = 'Enlace para restablecer tu contraseña - Monagua'
-            html_mensaje = render_to_string('autenticacion/email_recuperar_clave.html', contexto_correo)
-            texto_plano = strip_tags(html_mensaje)
-
-            try:
-                from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', getattr(settings, 'EMAIL_HOST_USER', 'monaguamongua@gmail.com'))
-                send_mail(
-                    asunto,
-                    texto_plano,
-                    from_email,
-                    [usuario.email],
-                    html_message=html_mensaje,
-                    fail_silently=False,
-                )
-            except Exception:
-                logger.error("Error enviando correo con el enlace de recuperación", exc_info=True)
-                _limpiar_sesion_recuperacion(request)
-                messages.error(request, 'No fue posible enviar el enlace de recuperación por correo. Por favor intenta nuevamente.')
-                return redirect('recuperar_clave')
-
             _limpiar_sesion_recuperacion(request)
-            return redirect('clave_enviada')
+            messages.success(request, 'Código verificado correctamente. Ahora puedes establecer tu nueva contraseña.')
+            return redirect('confirmar_clave', uidb64=uid, token=token_firmado)
         else:
             error_otp = True
             intentos += 1
@@ -207,11 +213,15 @@ def verificar_otp_recuperar_vista(request):
 
     email = request.session.get('reset_email', '')
     cooldown_restante = max(0, int(OTP_COOLDOWN_SEGUNDOS - (time.time() - otp_time)))
+    desde_configuracion = bool(
+        request.user.is_authenticated and request.session.get('reset_origen') == 'configuracion'
+    )
 
     return render(request, 'autenticacion/verificar_otp.html', {
         'email_oculto': _enmascarar_email(email),
         'error_otp': error_otp,
         'cooldown_restante': cooldown_restante,
+        'desde_configuracion': desde_configuracion,
     })
 
 
@@ -254,8 +264,8 @@ def reenviar_otp_recuperar_vista(request):
 
 
 def restablecer_clave_enviado_vista(request):
-    """Pantalla informativa que confirma el envío del correo con el enlace de restablecimiento."""
-    return render(request, 'autenticacion/recuperar_clave_enviado.html')
+    """Redirige al inicio del flujo de recuperación (ya no se envía correo con enlace)."""
+    return redirect('recuperar_clave')
 
 
 def restablecer_clave_confirmar_vista(request, uidb64, token):
@@ -285,14 +295,18 @@ def restablecer_clave_confirmar_vista(request, uidb64, token):
                     usuario = usuario_cand
                     validlink = True
             except SignatureExpired:
-                logger.warning("Intento de uso de enlace de restablecimiento expirado.")
-                messages.error(request, "El enlace de restablecimiento ha expirado. Por favor solicita uno nuevo.")
+                logger.warning("Intento de uso de token de restablecimiento expirado.")
+                messages.error(request, "Tu sesión para cambiar la contraseña ha expirado. Por favor solicita un nuevo código.")
                 return render(request, 'autenticacion/recuperar_clave_form.html', {'validlink': False, 'form': None})
             except BadSignature:
                 # 2. Fallback de compatibilidad con token tradicional de Django
                 if default_token_generator.check_token(usuario_cand, token):
                     usuario = usuario_cand
                     validlink = True
+
+    desde_configuracion = bool(
+        request.user.is_authenticated and request.session.get('reset_origen') == 'configuracion'
+    )
 
     if validlink and usuario is not None:
         form = RestablecerClaveForm(request.POST or None)
@@ -302,12 +316,22 @@ def restablecer_clave_confirmar_vista(request, uidb64, token):
             usuario.set_password(nueva_clave)
             usuario.save()
 
+            if request.user.is_authenticated and request.user.pk == usuario.pk:
+                update_session_auth_hash(request, usuario)
+
             crear_notificacion_sistema(
                 usuario=usuario,
                 mensaje=f"El usuario '{usuario.username}' ha restablecido su contraseña exitosamente.",
                 tipo="Autenticación",
                 prioridad="Alta"
             )
+            if request.user.is_authenticated and request.session.pop('reset_origen', None) == 'configuracion':
+                messages.success(
+                    request,
+                    '¡Tu contraseña ha sido restablecida con éxito! Tu sesión continúa activa.',
+                    extra_tags='usuario',
+                )
+                return redirect('configuracion_usuario')
             return redirect('clave_guardada')
 
         return render(request, 'autenticacion/recuperar_clave_form.html', {
@@ -315,11 +339,13 @@ def restablecer_clave_confirmar_vista(request, uidb64, token):
             'validlink': validlink,
             'uidb64': uidb64,
             'token': token,
+            'desde_configuracion': desde_configuracion,
         })
 
     return render(request, 'autenticacion/recuperar_clave_form.html', {
         'validlink': False,
-        'form': None
+        'form': None,
+        'desde_configuracion': desde_configuracion,
     })
 
 

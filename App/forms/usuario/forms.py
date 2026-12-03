@@ -5,6 +5,7 @@ from django.core.validators import FileExtensionValidator
 from django.contrib.auth.password_validation import validate_password
 from App.models import Usuario
 from App.validators import validar_foto_perfil
+from autenticacion.utils_seguridad import validar_politica_password
 
 
 class PerfilTuristaForm(forms.ModelForm):
@@ -181,14 +182,23 @@ class CambiarClaveSeguraForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
+        current_password = cleaned_data.get('current_password')
         new_password = cleaned_data.get('new_password')
         confirm_password = cleaned_data.get('confirm_password')
+
+        if new_password:
+            try:
+                validar_politica_password(new_password)
+            except ValidationError as error:
+                self.add_error('new_password', error)
 
         if new_password and confirm_password:
             if new_password != confirm_password:
                 self.add_error('confirm_password', "Las contraseñas nuevas no coinciden.")
-            else:
-                # Validar complejidad según configuraciones de Django (longitud, números, similitud)
+            elif current_password and new_password == current_password:
+                self.add_error('new_password', "La nueva contraseña debe ser diferente a tu contraseña actual.")
+            elif not self.errors.get('new_password'):
+                # Validar complejidad adicional según configuraciones de Django (similitud, comunes, numérica)
                 try:
                     validate_password(new_password, user=self.user)
                 except ValidationError as error:

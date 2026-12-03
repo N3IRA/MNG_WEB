@@ -121,19 +121,18 @@ class RecuperacionClaveTestCase(TestCase):
         resp = self.client.get('/autenticacion/recuperar-apodo/')
         self.assertEqual(resp.status_code, 404)
 
-    def test_formulario_recuperar_clave_sin_apodo(self):
-        """Verifica que el formulario de recuperación de clave no incluya ni requiera el apodo."""
+    def test_formulario_recuperar_clave_solo_correo(self):
+        """Verifica que el formulario de recuperación solo requiera correo (sin apodo ni número de documento)."""
         resp = self.client.get(reverse('recuperar_clave'))
         self.assertEqual(resp.status_code, 200)
         self.assertNotContains(resp, 'name="username"')
         self.assertNotContains(resp, 'recuperar_apodo')
-        self.assertContains(resp, 'name="numero_documento"')
+        self.assertNotContains(resp, 'name="numero_documento"')
         self.assertContains(resp, 'name="email"')
 
-    def test_recuperacion_clave_post_exitoso_solo_con_documento_y_correo(self):
-        """Verifica que solo enviando documento y correo válidos se inicie el flujo de recuperación."""
+    def test_recuperacion_clave_post_exitoso_solo_con_correo(self):
+        """Verifica que solo enviando el correo válido se inicie el flujo de recuperación."""
         resp = self.client.post(reverse('recuperar_clave'), {
-            'numero_documento': '1234567890',
             'email': 'test_recuperar@monagua.com'
         })
         self.assertRedirects(resp, reverse('verificar_otp_clave'))
@@ -298,7 +297,6 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
 
         # Paso 1: Solicitud inicial
         r1 = self.client.post(reverse('recuperar_clave'), {
-            'numero_documento': '1055667788',
             'email': 'rec_completo@monagua.test',
         })
         self.assertRedirects(r1, reverse('verificar_otp_clave'))
@@ -306,15 +304,14 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
         otp = self.client.session.get('reset_otp')
         self.assertRegex(str(otp), r'^\d{6}$')
 
-        # Paso 2: Verificación OTP y envío de enlace
+        # Paso 2: Verificación OTP y redirección directa al formulario de nueva contraseña (sin segundo correo)
         r2 = self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
-        self.assertRedirects(r2, reverse('clave_enviada'))
-        self.assertEqual(len(mail.outbox), 2)
+        self.assertEqual(r2.status_code, 302)
+        self.assertRegex(r2.url, r'^/autenticacion/recuperar-clave/confirmar/[^/]+/[^/]+/$')
+        self.assertEqual(len(mail.outbox), 1)
         self.assertNotIn('reset_otp', self.client.session)
 
-        m = re.search(r'(/autenticacion/recuperar-clave/confirmar/[^"\s<]+)', mail.outbox[1].body)
-        self.assertIsNotNone(m)
-        reset_url = m.group(1)
+        reset_url = r2.url
 
         # Paso 3a: GET formulario válido y rechazo de contraseña < 8 caracteres
         r3_get = self.client.get(reset_url)
@@ -364,14 +361,14 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
 
         mail.outbox.clear()
         self.client.post(reverse('recuperar_clave'), {
-            'numero_documento': '1055667788',
             'email': 'rec_completo@monagua.test',
         })
         otp = self.client.session.get('reset_otp')
-        self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
+        r2 = self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
+        self.assertEqual(r2.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
 
-        m = re.search(r'(/autenticacion/recuperar-clave/confirmar/[^"\s<]+)', mail.outbox[1].body)
-        token_firmado = m.group(1).rstrip('/').split('/')[-1]
+        token_firmado = r2.url.rstrip('/').split('/')[-1]
 
         # uidb64 manipulado (de otro usuario) no debe aceptar el token firmado
         uid_otro = urlsafe_base64_encode(force_bytes(self.inactivo.pk))
@@ -404,7 +401,6 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
 
         # Cuenta inactiva rechazada en el paso 1
         r_inact = self.client.post(reverse('recuperar_clave'), {
-            'numero_documento': '1055667799',
             'email': 'inactivo@monagua.test',
         })
         self.assertEqual(r_inact.status_code, 200)
@@ -420,7 +416,6 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
 
         # Límite de 5 intentos incorrectos de OTP
         self.client.post(reverse('recuperar_clave'), {
-            'numero_documento': '1055667788',
             'email': 'rec_completo@monagua.test',
         })
         for i in range(4):
@@ -433,7 +428,6 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
 
         # Reenvío OTP con cooldown de 60s y luego habilitado
         self.client.post(reverse('recuperar_clave'), {
-            'numero_documento': '1055667788',
             'email': 'rec_completo@monagua.test',
         })
         otp_inicial = self.client.session.get('reset_otp')
@@ -457,19 +451,292 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
         self.assertRedirects(r_exp, reverse('recuperar_clave'))
         self.assertNotIn('reset_otp', self.client.session)
 
-    def test_fallo_smtp_en_verificacion_otp_no_confirma_envio(self):
+    def test_verificacion_otp_no_envia_segundo_correo_y_fallo_smtp_en_solicitud_limpia_sesion(self):
         from unittest.mock import patch
 
         mail.outbox.clear()
+        with patch('autenticacion.views.recuperar_clave.views.send_mail', side_effect=RuntimeError('SMTP caido')):
+            r_fail = self.client.post(reverse('recuperar_clave'), {
+                'email': 'rec_completo@monagua.test',
+            })
+        self.assertRedirects(r_fail, reverse('recuperar_clave'))
+        self.assertNotIn('reset_otp', self.client.session)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Solicitud exitosa envía 1 solo correo (OTP) y al verificarlo NO se invoca send_mail
         self.client.post(reverse('recuperar_clave'), {
-            'numero_documento': '1055667788',
             'email': 'rec_completo@monagua.test',
         })
+        self.assertEqual(len(mail.outbox), 1)
         otp = self.client.session.get('reset_otp')
 
-        with patch('autenticacion.views.recuperar_clave.views.send_mail', side_effect=RuntimeError('SMTP caido')):
+        with patch('autenticacion.views.recuperar_clave.views.send_mail') as mock_mail:
             r2 = self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
+            mock_mail.assert_not_called()
 
-        self.assertRedirects(r2, reverse('recuperar_clave'))
+        self.assertEqual(r2.status_code, 302)
+        self.assertRegex(r2.url, r'^/autenticacion/recuperar-clave/confirmar/[^/]+/[^/]+/$')
         self.assertNotIn('reset_otp', self.client.session)
         self.assertEqual(len(mail.outbox), 1)
+
+
+class CambioClaveConfiguracionSeguridadTests(TestCase):
+    """
+    Pruebas del apartado Cambiar Contraseña en /configuracion/:
+    - Reutilización del formulario y componente de seguridad de registro.
+    - Autenticación por OTP al correo dentro de la cuenta antes de aplicar el cambio.
+    - Mantenimiento de sesión activa (update_session_auth_hash).
+    - Enlace de restablecimiento por olvido de contraseña actual desde dentro de la cuenta.
+    """
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.usuario = Usuario.objects.create_user(
+            username='cfg_usuario',
+            email='cfg_usuario@monagua.test',
+            password='OldPassword123!',
+            numero_documento='1088776655',
+            telefono='3110001122',
+            is_active=True,
+        )
+        self.otro_usuario = Usuario.objects.create_user(
+            username='cfg_otro',
+            email='cfg_otro@monagua.test',
+            password='OtroPassword123!',
+            numero_documento='1088776699',
+            telefono='3110001199',
+            is_active=True,
+        )
+
+    def test_configuracion_muestra_componente_registro_y_enlace_restablecimiento(self):
+        self.client.force_login(self.usuario)
+        res = self.client.get(reverse('configuracion_usuario'))
+        self.assertEqual(res.status_code, 200)
+        self.assertContains(res, 'alpine.min.js')
+        self.assertContains(res, 'Requisitos de contraseña (mínimo nivel Normal):')
+        self.assertContains(res, 'Mínimo 8 caracteres')
+        self.assertContains(res, f"{reverse('recuperar_clave')}?origen=configuracion")
+        self.assertContains(res, '¿Olvidaste tu contraseña actual?')
+
+    def test_cambio_clave_configuracion_valida_politica_y_requiere_otp_dentro_cuenta(self):
+        import time
+
+        self.client.force_login(self.usuario)
+        mail.outbox.clear()
+
+        # 1. Contraseña actual incorrecta -> renderiza con error inline y 0 correos
+        r_bad_curr = self.client.post(reverse('configuracion_usuario'), {
+            'accion': 'cambiar_clave',
+            'current_password': 'ClaveEquivocada1!',
+            'new_password': 'NuevaClave2026!',
+            'confirm_password': 'NuevaClave2026!',
+        })
+        self.assertEqual(r_bad_curr.status_code, 200)
+        self.assertIn('current_password', r_bad_curr.context['form_clave'].errors)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # 2. Nueva contraseña de nivel bajo/Mala (solo minúsculas) -> rechazada
+        r_weak = self.client.post(reverse('configuracion_usuario'), {
+            'accion': 'cambiar_clave',
+            'current_password': 'OldPassword123!',
+            'new_password': 'solominusculas',
+            'confirm_password': 'solominusculas',
+        })
+        self.assertEqual(r_weak.status_code, 200)
+        self.assertIn('new_password', r_weak.context['form_clave'].errors)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # 3. Nueva contraseña igual a la actual -> rechazada
+        r_same = self.client.post(reverse('configuracion_usuario'), {
+            'accion': 'cambiar_clave',
+            'current_password': 'OldPassword123!',
+            'new_password': 'OldPassword123!',
+            'confirm_password': 'OldPassword123!',
+        })
+        self.assertEqual(r_same.status_code, 200)
+        self.assertIn('new_password', r_same.context['form_clave'].errors)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # 4. Envío válido -> genera OTP en correo, guarda solo hash y NO aplica cambio todavía
+        r_ok = self.client.post(reverse('configuracion_usuario'), {
+            'accion': 'cambiar_clave',
+            'current_password': 'OldPassword123!',
+            'new_password': 'NuevaClave2026!',
+            'confirm_password': 'NuevaClave2026!',
+        })
+        self.assertRedirects(r_ok, reverse('verificar_otp_cambio_clave'))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertNotEqual(self.client.session.get('cambio_clave_hash'), 'NuevaClave2026!')
+
+        # Aún conserva contraseña anterior hasta confirmar OTP
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password('OldPassword123!'))
+
+        # GET vista OTP dentro de la cuenta
+        r_otp_get = self.client.get(reverse('verificar_otp_cambio_clave'))
+        self.assertEqual(r_otp_get.status_code, 200)
+        self.assertContains(r_otp_get, 'c***@monagua.test')
+
+        # Intento incorrecto no cambia contraseña
+        r_otp_err = self.client.post(reverse('verificar_otp_cambio_clave'), {'otp': '000000'})
+        self.assertEqual(r_otp_err.status_code, 200)
+        self.assertTrue(r_otp_err.context['error_otp'])
+
+        # Cooldown bloquea reenvío inmediato; tras 61s permite reenviar nuevo OTP
+        otp_inicial = self.client.session.get('cambio_clave_otp')
+        r_cool = self.client.get(reverse('reenviar_otp_cambio_clave'))
+        self.assertRedirects(r_cool, reverse('verificar_otp_cambio_clave'))
+        self.assertEqual(self.client.session.get('cambio_clave_otp'), otp_inicial)
+
+        ses = self.client.session
+        ses['cambio_clave_otp_time'] = time.time() - 61
+        ses.save()
+        r_reenvio = self.client.get(reverse('reenviar_otp_cambio_clave'))
+        self.assertRedirects(r_reenvio, reverse('verificar_otp_cambio_clave'))
+        self.assertEqual(len(mail.outbox), 2)
+
+        # Confirmar con el OTP vigente aplica cambio y mantiene la sesión autenticada
+        otp_vigente = self.client.session.get('cambio_clave_otp')
+        r_confirm = self.client.post(reverse('verificar_otp_cambio_clave'), {'otp': otp_vigente})
+        self.assertRedirects(r_confirm, reverse('configuracion_usuario'))
+        self.assertNotIn('cambio_clave_otp', self.client.session)
+
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password('NuevaClave2026!'))
+        self.assertFalse(self.usuario.check_password('OldPassword123!'))
+
+        # La sesión dentro de la cuenta sigue activa (no redirige a login)
+        r_still_in = self.client.get(reverse('configuracion_usuario'))
+        self.assertEqual(r_still_in.status_code, 200)
+
+    def test_cambio_clave_otp_limite_intentos_y_expiracion(self):
+        import time
+
+        self.client.force_login(self.usuario)
+        mail.outbox.clear()
+
+        self.client.post(reverse('configuracion_usuario'), {
+            'accion': 'cambiar_clave',
+            'current_password': 'OldPassword123!',
+            'new_password': 'ClaveIntentos2026!',
+            'confirm_password': 'ClaveIntentos2026!',
+        })
+
+        for _ in range(4):
+            r_err = self.client.post(reverse('verificar_otp_cambio_clave'), {'otp': '000000'})
+            self.assertEqual(r_err.status_code, 200)
+        r_5 = self.client.post(reverse('verificar_otp_cambio_clave'), {'otp': '000000'})
+        self.assertRedirects(r_5, reverse('configuracion_usuario'))
+        self.assertNotIn('cambio_clave_otp', self.client.session)
+
+        # Expiración > 600s
+        from django.core.cache import cache
+        cache.clear()
+        self.client.post(reverse('configuracion_usuario'), {
+            'accion': 'cambiar_clave',
+            'current_password': 'OldPassword123!',
+            'new_password': 'ClaveExpira2026!',
+            'confirm_password': 'ClaveExpira2026!',
+        })
+        ses = self.client.session
+        ses['cambio_clave_otp_time'] = time.time() - 605
+        ses.save()
+        r_exp = self.client.get(reverse('verificar_otp_cambio_clave'))
+        self.assertRedirects(r_exp, reverse('configuracion_usuario'))
+        self.assertNotIn('cambio_clave_otp', self.client.session)
+
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password('OldPassword123!'))
+
+    def test_restablecer_clave_desde_configuracion_prellena_protege_cuenta_y_mantiene_sesion(self):
+        self.client.force_login(self.usuario)
+        mail.outbox.clear()
+
+        # Acceder mediante el enlace de olvido dentro de /configuracion/
+        r_get = self.client.get(f"{reverse('recuperar_clave')}?origen=configuracion")
+        self.assertEqual(r_get.status_code, 200)
+        self.assertContains(r_get, 'Volver a Configuración')
+        self.assertNotContains(r_get, 'name="numero_documento"')
+        self.assertEqual(r_get.context['form'].initial['email'], 'cfg_usuario@monagua.test')
+
+        # No permite restablecer la cuenta de otro usuario desde su sesión
+        r_otro = self.client.post(reverse('recuperar_clave'), {
+            'email': 'cfg_otro@monagua.test',
+        })
+        self.assertEqual(r_otro.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Con su propio correo envía 1 solo correo OTP
+        r_env = self.client.post(reverse('recuperar_clave'), {
+            'email': 'cfg_usuario@monagua.test',
+        })
+        self.assertRedirects(r_env, reverse('verificar_otp_clave'))
+        self.assertEqual(len(mail.outbox), 1)
+        otp = self.client.session.get('reset_otp')
+
+        # Verifica OTP -> redirige directo al formulario sin enviar segundo correo
+        r_otp = self.client.post(reverse('verificar_otp_clave'), {'otp': otp})
+        self.assertEqual(r_otp.status_code, 302)
+        self.assertEqual(len(mail.outbox), 1)
+
+        # Establece nueva contraseña -> redirige a Configuración y mantiene sesión activa
+        r_save = self.client.post(r_otp.url, {
+            'new_password1': 'Restablecida2026!',
+            'new_password2': 'Restablecida2026!',
+        })
+        self.assertRedirects(r_save, reverse('configuracion_usuario'))
+
+        self.usuario.refresh_from_db()
+        self.assertTrue(self.usuario.check_password('Restablecida2026!'))
+        r_cfg = self.client.get(reverse('configuracion_usuario'))
+        self.assertEqual(r_cfg.status_code, 200)
+
+    def test_politica_password_acepta_nivel_medio_y_rechaza_nivel_malo(self):
+        from App.forms.usuario.forms import CambiarClaveSeguraForm
+        from autenticacion.forms import RestablecerClaveForm
+
+        base_reg = {
+            'first_name': 'Maria',
+            'last_name': 'Lopez',
+            'username': 'maria_medio',
+            'email': 'maria_medio@monagua.test',
+            'tipo_documento': 'CC',
+            'numero_documento': '1077889900',
+            'telefono': '3159998877',
+            'pais': 'CO',
+            'departamento': 15,
+            'ciudad': 464,
+        }
+
+        # Nivel medio (8+ caracteres y 2 tipos: minúsculas + números, sin mayúscula ni símbolo) -> ACEPTADA
+        f_reg_ok = RegistroForm(data={**base_reg, 'password': 'aventura2026', 'confirmar_password': 'aventura2026'})
+        self.assertTrue(f_reg_ok.is_valid(), f_reg_ok.errors)
+
+        f_cfg_ok = CambiarClaveSeguraForm(user=self.usuario, data={
+            'current_password': 'OldPassword123!',
+            'new_password': 'aventura2026',
+            'confirm_password': 'aventura2026',
+        })
+        self.assertTrue(f_cfg_ok.is_valid(), f_cfg_ok.errors)
+
+        f_rst_ok = RestablecerClaveForm(data={'new_password1': 'Aventura2026', 'new_password2': 'Aventura2026'})
+        self.assertTrue(f_rst_ok.is_valid(), f_rst_ok.errors)
+
+        # Nivel Mala (solo letras o solo números o < 8 caracteres) -> RECHAZADA
+        for clave_mala in ('sololetras', '12345678', 'Ab1!'):
+            f_reg_bad = RegistroForm(data={**base_reg, 'password': clave_mala, 'confirmar_password': clave_mala})
+            self.assertFalse(f_reg_bad.is_valid())
+            self.assertIn('password', f_reg_bad.errors)
+
+            f_cfg_bad = CambiarClaveSeguraForm(user=self.usuario, data={
+                'current_password': 'OldPassword123!',
+                'new_password': clave_mala,
+                'confirm_password': clave_mala,
+            })
+            self.assertFalse(f_cfg_bad.is_valid())
+            self.assertIn('new_password', f_cfg_bad.errors)
+
+            f_rst_bad = RestablecerClaveForm(data={'new_password1': clave_mala, 'new_password2': clave_mala})
+            self.assertFalse(f_rst_bad.is_valid())
+            self.assertIn('new_password1', f_rst_bad.errors)

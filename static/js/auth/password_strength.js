@@ -56,7 +56,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // Update Strength Bar UI
-    updateStrengthUI(score);
+    updateStrengthUI(score, reqs.length.regex.test(password));
   });
 
   function updateReqUI(el, isValid) {
@@ -83,14 +83,14 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   }
 
-  function updateStrengthUI(score) {
+  function updateStrengthUI(score, hasLength) {
     if (!strengthBar || !strengthText) return;
 
     // Reset classes
     strengthBar.className = 'progress-bar';
     strengthText.className = 'fw-bold small';
 
-    if (score <= 2) {
+    if (!hasLength || score <= 2) {
       strengthBar.style.width = '33%';
       strengthBar.classList.add('bg-danger');
       strengthText.textContent = 'Mala';

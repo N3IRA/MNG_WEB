@@ -24,10 +24,10 @@
     <!-- Botón de retroceso estilo Meta -->
     <div class="mb-3" data-aos="fade-right" data-aos-delay="50">
       <a
-        href="{% url 'login' %}"
+        href="{% if desde_configuracion %}{% url 'configuracion_usuario' %}{% else %}{% url 'login' %}{% endif %}"
         class="btn btn-light rounded-circle d-inline-flex align-items-center justify-content-center border shadow-xs"
         style="width: 38px; height: 38px"
-        title="Volver al inicio de sesión"
+        title="{% if desde_configuracion %}Volver a Configuración{% else %}Volver al inicio de sesión{% endif %}"
       >
         <i class="bi bi-chevron-left text-dark"></i>
       </a>
@@ -194,16 +194,16 @@
             Guardar nueva contraseña
           </button>
           <a
-            href="{% url 'login' %}"
+            href="{% if desde_configuracion %}{% url 'configuracion_usuario' %}{% else %}{% url 'login' %}{% endif %}"
             class="btn btn-light rounded-pill py-3 fw-semibold text-secondary border-0 shadow-sm text-center"
           >
-            Volver al inicio de sesión
+            {% if desde_configuracion %}Volver a Configuración{% else %}Volver al inicio de sesión{% endif %}
           </a>
         </div>
       </form>
 
     {% else %}
-      <!-- Enlace Inválido o Expirado -->
+      <!-- Sesión de Restablecimiento Inválida o Expirada -->
       <div
         class="card border-0 rounded-4 bg-white shadow-sm p-4 text-center mb-4"
         data-aos="fade-up"
@@ -212,9 +212,9 @@
         <div class="d-inline-flex align-items-center justify-content-center rounded-circle bg-danger bg-opacity-10 text-danger mx-auto mb-3" style="width: 60px; height: 60px;">
           <i class="bi bi-exclamation-triangle fs-2"></i>
         </div>
-        <h2 class="h5 fw-bold text-dark mb-1">Enlace no válido o expirado</h2>
+        <h2 class="h5 fw-bold text-dark mb-1">Sesión no válida o expirada</h2>
         <p class="text-muted small mb-0">
-          El enlace de recuperación ha expirado o ya fue utilizado anteriormente. Por favor, solicita uno nuevo.
+          La autorización para restablecer tu contraseña ha expirado o ya fue utilizada anteriormente. Por favor, solicita un nuevo código.
         </p>
       </div>
 
@@ -223,13 +223,13 @@
           href="{% url 'recuperar_clave' %}"
           class="btn btn-success rounded-pill py-3 fw-bold shadow-sm"
         >
-          Solicitar un nuevo enlace
+          Solicitar un nuevo código
         </a>
         <a
-          href="{% url 'login' %}"
+          href="{% if desde_configuracion %}{% url 'configuracion_usuario' %}{% else %}{% url 'login' %}{% endif %}"
           class="btn btn-light rounded-pill py-3 fw-semibold text-secondary border-0 shadow-sm text-center"
         >
-          Volver al inicio de sesión
+          {% if desde_configuracion %}Volver a Configuración{% else %}Volver al inicio de sesión{% endif %}
         </a>
       </div>
     {% endif %}

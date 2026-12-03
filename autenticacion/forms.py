@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.contrib.auth import authenticate
 from better_profanity import profanity
 from App.models import Usuario
+from autenticacion.utils_seguridad import validar_politica_password
 
 # Cargar palabras censuradas de better-profanity e incorporar términos en español
 profanity.load_censor_words()
@@ -253,28 +254,21 @@ class RegistroForm(forms.ModelForm):
         password = cleaned_data.get("password")
         confirmar_password = cleaned_data.get("confirmar_password")
 
+        if password:
+            try:
+                validar_politica_password(password)
+            except ValidationError as error:
+                self.add_error('password', error)
+
         if password and confirmar_password:
             if password != confirmar_password:
                 self.add_error('confirmar_password', "Las contraseñas no coinciden.")
-            if len(password) < 8:
-                self.add_error('password', "La contraseña debe tener al menos 8 caracteres para garantizar su seguridad.")
 
         return cleaned_data
 
 
 class RecuperacionPersonalizadaForm(forms.Form):
-    """Formulario para solicitar restablecimiento validando documento y correo."""
-    numero_documento = forms.CharField(
-        label="Número de Documento",
-        error_messages={
-            'required': 'El número de documento es obligatorio.'
-        },
-        widget=forms.TextInput(attrs={
-            'class': 'form-control rounded-pill py-3 px-4',
-            'placeholder': '1000000000',
-            'required': True
-        })
-    )
+    """Formulario para solicitar restablecimiento validando el correo electrónico de una cuenta activa."""
     email = forms.EmailField(
         label="Correo Electrónico",
         error_messages={
@@ -290,20 +284,18 @@ class RecuperacionPersonalizadaForm(forms.Form):
 
     def clean(self):
         cleaned_data = super().clean()
-        numero_documento = cleaned_data.get('numero_documento', '').strip()
         email = cleaned_data.get('email', '').strip().lower()
 
-        if numero_documento and email:
+        if email:
             usuario = Usuario.objects.filter(
-                numero_documento=numero_documento,
                 email__iexact=email,
                 is_active=True,
             ).first()
 
             if not usuario:
                 raise ValidationError(
-                    "Los datos ingresados no coinciden con ninguna cuenta activa en Monagua. "
-                    "Verifica tu número de documento y correo electrónico."
+                    "El correo electrónico ingresado no coincide con ninguna cuenta activa en Monagua. "
+                    "Verifica tu dirección de correo."
                 )
             cleaned_data['usuario_encontrado'] = usuario
 
@@ -342,10 +334,14 @@ class RestablecerClaveForm(forms.Form):
         p1 = cleaned_data.get('new_password1')
         p2 = cleaned_data.get('new_password2')
 
+        if p1:
+            try:
+                validar_politica_password(p1)
+            except ValidationError as error:
+                self.add_error('new_password1', error)
+
         if p1 and p2:
             if p1 != p2:
                 self.add_error('new_password2', "Las contraseñas no coinciden.")
-            if len(p1) < 8:
-                self.add_error('new_password1', "La contraseña debe tener al menos 8 caracteres para garantizar su seguridad.")
 
         return cleaned_data

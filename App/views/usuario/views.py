@@ -1,9 +1,15 @@
+import hmac
 import json
+import logging
 import random
+import time
 from decimal import Decimal
 from django.shortcuts import render, redirect, get_object_or_404
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.contrib.auth.hashers import make_password
 from django.contrib import messages
+from django.core.cache import cache
 from django.db import IntegrityError
 from django.db.models import Q
 from django.utils import timezone
@@ -16,6 +22,35 @@ from App.utils import (
 )
 from App.forms.usuario.forms import PerfilTuristaForm, PerfilGuiaForm, CambiarClaveSeguraForm
 from App.validators import validar_archivo_subido, validar_foto_perfil
+from autenticacion.utils_seguridad import (
+    OTP_COOLDOWN_SEGUNDOS,
+    OTP_EXPIRACION_SEGUNDOS,
+    OTP_MAX_INTENTOS,
+    enmascarar_email,
+    enviar_correo_otp,
+    generar_otp_seguro,
+)
+
+logger = logging.getLogger(__name__)
+
+SESION_CLAVES_CAMBIO_CLAVE = (
+    'cambio_clave_user_id',
+    'cambio_clave_email',
+    'cambio_clave_hash',
+    'cambio_clave_otp',
+    'cambio_clave_otp_time',
+    'cambio_clave_otp_intentos',
+)
+
+
+def _limpiar_sesion_cambio_clave(request, user_id=None):
+    """Elimina de sesión y caché los datos temporales del OTP de cambio de contraseña."""
+    uid = user_id or request.session.get('cambio_clave_user_id')
+    for clave in SESION_CLAVES_CAMBIO_CLAVE:
+        request.session.pop(clave, None)
+    if uid:
+        cache.delete(f"cambio_clave_otp_{uid}")
+        cache.delete(f"cambio_clave_lock_{uid}")
 
 
 def es_administrador(user):
@@ -149,6 +184,7 @@ def configuracion_usuario_view(request):
     7. Cierre de otras sesiones activas para seguridad.
     """
     user = request.user
+    form_clave = CambiarClaveSeguraForm(user=user)
 
     # Descarga de datos personales (Habeas Data)
     if request.GET.get('exportar') == 'json' or request.POST.get('accion') == 'exportar_datos':
@@ -194,19 +230,88 @@ def configuracion_usuario_view(request):
     if request.method == 'POST':
         accion = request.POST.get('accion')
 
-        # 1. Cambio de Contraseña Seguro con validación en servidor
+        # 1. Cambio de Contraseña Seguro con validación en servidor y verificación OTP por correo
         if accion == 'cambiar_clave':
             form_clave = CambiarClaveSeguraForm(user=user, data=request.POST)
             if form_clave.is_valid():
-                user.set_password(form_clave.cleaned_data['new_password'])
-                user.save()
-                from django.contrib.auth import update_session_auth_hash
-                update_session_auth_hash(request, user)
-                messages.success(request, '¡Tu contraseña ha sido actualizada con éxito!', extra_tags='usuario')
+                nueva_clave_hash = make_password(form_clave.cleaned_data['new_password'])
+                email = (user.email or '').strip().lower()
+                if not email:
+                    messages.error(request, 'Tu cuenta no tiene un correo electrónico configurado para verificar el cambio de contraseña.')
+                    return redirect('configuracion_usuario')
+
+                request.session['cambio_clave_user_id'] = user.pk
+                request.session['cambio_clave_email'] = email
+                request.session['cambio_clave_hash'] = nueva_clave_hash
+
+                # Reutilizar la protección contra envíos duplicados y ráfagas implementada en registro
+                cache_lock_key = f"cambio_clave_lock_{user.pk}"
+                cache_otp_key = f"cambio_clave_otp_{user.pk}"
+                last_otp = request.session.get('cambio_clave_otp')
+                last_otp_time = request.session.get('cambio_clave_otp_time', 0)
+                cached_otp = cache.get(cache_otp_key)
+
+                if (last_otp and (time.time() - last_otp_time) < OTP_COOLDOWN_SEGUNDOS) or cached_otp:
+                    active_otp = cached_otp or last_otp
+                    request.session['cambio_clave_otp'] = active_otp
+                    if not request.session.get('cambio_clave_otp_time'):
+                        request.session['cambio_clave_otp_time'] = time.time()
+                    request.session.modified = True
+                    messages.info(
+                        request,
+                        f'Ya hemos enviado un código de seguridad a {enmascarar_email(email)}. Ingrésalo para confirmar el cambio de contraseña.'
+                    )
+                    return redirect('verificar_otp_cambio_clave')
+
+                lock_acquired = cache.add(cache_lock_key, True, timeout=15)
+                if not lock_acquired:
+                    for _ in range(12):
+                        time.sleep(0.25)
+                        if not cache.get(cache_lock_key):
+                            break
+                    active_otp = cache.get(cache_otp_key) or request.session.get('cambio_clave_otp')
+                    if active_otp:
+                        request.session['cambio_clave_otp'] = active_otp
+                        if not request.session.get('cambio_clave_otp_time'):
+                            request.session['cambio_clave_otp_time'] = time.time()
+                        request.session.modified = True
+                        messages.info(
+                            request,
+                            f'Hemos enviado un código de seguridad a {enmascarar_email(email)}. Ingrésalo para confirmar el cambio de contraseña.'
+                        )
+                        return redirect('verificar_otp_cambio_clave')
+
+                try:
+                    otp = generar_otp_seguro()
+                    request.session['cambio_clave_otp'] = otp
+                    request.session['cambio_clave_otp_time'] = time.time()
+                    request.session['cambio_clave_otp_intentos'] = 0
+                    request.session.modified = True
+
+                    cache.set(cache_otp_key, otp, timeout=OTP_COOLDOWN_SEGUNDOS)
+
+                    enviar_correo_otp(
+                        email=email,
+                        otp=otp,
+                        asunto='Código de verificación para cambiar tu contraseña - Monagua',
+                        template_html='autenticacion/email_otp_cambio_clave.html',
+                        contexto_extra={'usuario': user},
+                    )
+                    messages.info(
+                        request,
+                        f'Por seguridad, hemos enviado un código OTP de 6 dígitos a {enmascarar_email(email)}. Ingrésalo para confirmar tu nueva contraseña.'
+                    )
+                    return redirect('verificar_otp_cambio_clave')
+                except Exception:
+                    logger.error("Error al enviar correo OTP de cambio de contraseña", exc_info=True)
+                    _limpiar_sesion_cambio_clave(request, user_id=user.pk)
+                    messages.error(request, 'No fue posible enviar el código de verificación a tu correo. Intenta nuevamente más tarde.')
+                    return redirect('configuracion_usuario')
+                finally:
+                    cache.delete(cache_lock_key)
             else:
                 errores_txt = [str(err[0]) for err in form_clave.errors.values()]
-                messages.error(request, f"Error al actualizar la contraseña: {' '.join(errores_txt)}")
-            return redirect('configuracion_usuario')
+                messages.error(request, f"Error al validar el cambio de contraseña: {' '.join(errores_txt)}")
 
         # 2. Preferencias de Notificaciones y Sistema
         elif accion == 'guardar_preferencias':
@@ -299,6 +404,7 @@ def configuracion_usuario_view(request):
 
     contexto = {
         'user': user,
+        'form_clave': form_clave,
         'preferencias': preferencias,
         'score_seguridad': score_seguridad,
         'ip_cliente': ip_cliente,
@@ -306,6 +412,117 @@ def configuracion_usuario_view(request):
     }
 
     return render(request, 'usuario/perfil/configuracion.html', contexto)
+
+
+@login_required
+def verificar_otp_cambio_clave_view(request):
+    """
+    Valida el código OTP enviado al correo del usuario autenticado antes de aplicar
+    el cambio de contraseña iniciado desde el Centro de Configuración y Seguridad.
+    """
+    user = request.user
+    sesion_uid = request.session.get('cambio_clave_user_id')
+    otp_guardado = request.session.get('cambio_clave_otp')
+    clave_hash = request.session.get('cambio_clave_hash')
+
+    if not otp_guardado or not clave_hash or sesion_uid != user.pk:
+        _limpiar_sesion_cambio_clave(request, user_id=user.pk)
+        messages.error(request, 'Tu sesión de verificación para cambiar la contraseña ha expirado o no es válida.')
+        return redirect('configuracion_usuario')
+
+    otp_time = request.session.get('cambio_clave_otp_time', 0)
+    if time.time() - otp_time > OTP_EXPIRACION_SEGUNDOS:
+        _limpiar_sesion_cambio_clave(request, user_id=user.pk)
+        messages.error(request, 'El código OTP ha expirado. Inicia nuevamente el cambio de contraseña.')
+        return redirect('configuracion_usuario')
+
+    intentos = request.session.get('cambio_clave_otp_intentos', 0)
+    if intentos >= OTP_MAX_INTENTOS:
+        _limpiar_sesion_cambio_clave(request, user_id=user.pk)
+        messages.error(request, f'Has superado el límite máximo de intentos permitidos ({OTP_MAX_INTENTOS}). Inicia el proceso nuevamente.')
+        return redirect('configuracion_usuario')
+
+    error_otp = False
+
+    if request.method == 'POST':
+        otp_ingresado = request.POST.get('otp', '').strip()
+        if hmac.compare_digest(otp_ingresado, str(otp_guardado)):
+            user.password = clave_hash
+            user.save(update_fields=['password'])
+            update_session_auth_hash(request, user)
+
+            crear_notificacion_sistema(
+                usuario=user,
+                mensaje=f"El usuario '{user.username}' cambió su contraseña desde configuración con verificación OTP.",
+                tipo="Autenticación",
+                prioridad="Alta",
+            )
+            _limpiar_sesion_cambio_clave(request, user_id=user.pk)
+            messages.success(request, '¡Tu contraseña ha sido actualizada con éxito tras verificar tu identidad!', extra_tags='usuario')
+            return redirect('configuracion_usuario')
+        else:
+            error_otp = True
+            intentos += 1
+            request.session['cambio_clave_otp_intentos'] = intentos
+            request.session.modified = True
+            restantes = OTP_MAX_INTENTOS - intentos
+            if restantes <= 0:
+                _limpiar_sesion_cambio_clave(request, user_id=user.pk)
+                messages.error(request, f'Has superado el número máximo de intentos permitidos ({OTP_MAX_INTENTOS}). Inicia el proceso nuevamente.')
+                return redirect('configuracion_usuario')
+            messages.error(request, f'El código OTP ingresado es incorrecto. Te quedan {restantes} intentos.')
+
+    email = request.session.get('cambio_clave_email', user.email)
+    cooldown_restante = max(0, int(OTP_COOLDOWN_SEGUNDOS - (time.time() - otp_time)))
+
+    return render(request, 'usuario/perfil/verificar_otp_cambio_clave.html', {
+        'email_oculto': enmascarar_email(email),
+        'error_otp': error_otp,
+        'cooldown_restante': cooldown_restante,
+    })
+
+
+@login_required
+def reenviar_otp_cambio_clave_view(request):
+    """Reenvía un nuevo código OTP para el cambio de contraseña respetando el cooldown de 60 segundos."""
+    user = request.user
+    if (
+        request.session.get('cambio_clave_user_id') != user.pk
+        or 'cambio_clave_hash' not in request.session
+    ):
+        _limpiar_sesion_cambio_clave(request, user_id=user.pk)
+        messages.error(request, 'Tu sesión de cambio de contraseña ha expirado. Intenta nuevamente desde configuración.')
+        return redirect('configuracion_usuario')
+
+    last_time = request.session.get('cambio_clave_otp_time', 0)
+    tiempo_transcurrido = time.time() - last_time
+    if tiempo_transcurrido < OTP_COOLDOWN_SEGUNDOS:
+        segundos_restantes = max(1, int(OTP_COOLDOWN_SEGUNDOS - tiempo_transcurrido))
+        messages.warning(request, f'Por favor espera {segundos_restantes} segundos antes de solicitar un nuevo código.')
+        return redirect('verificar_otp_cambio_clave')
+
+    nuevo_otp = generar_otp_seguro()
+    email = request.session.get('cambio_clave_email', user.email)
+    request.session['cambio_clave_otp'] = nuevo_otp
+    request.session['cambio_clave_otp_time'] = time.time()
+    request.session['cambio_clave_otp_intentos'] = 0
+    request.session.modified = True
+    cache.set(f"cambio_clave_otp_{user.pk}", nuevo_otp, timeout=OTP_COOLDOWN_SEGUNDOS)
+
+    try:
+        enviar_correo_otp(
+            email=email,
+            otp=nuevo_otp,
+            asunto='Código de verificación para cambiar tu contraseña - Monagua',
+            template_html='autenticacion/email_otp_cambio_clave.html',
+            contexto_extra={'usuario': user},
+        )
+        messages.success(request, f'Se ha enviado un nuevo código OTP a {enmascarar_email(email)}.')
+    except Exception:
+        logger.error("Error reenviando OTP de cambio de contraseña", exc_info=True)
+        messages.error(request, 'No fue posible reenviar el código OTP en este momento. Intenta nuevamente.')
+
+    return redirect('verificar_otp_cambio_clave')
 
 
 # ==============================================================================

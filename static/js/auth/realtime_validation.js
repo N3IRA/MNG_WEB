@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
       return false;
     }
 
-    // 1. Validación de contraseñas en cliente (longitud mínima y coincidencia)
+    // 1. Validación de contraseñas en cliente (nivel medio mínimo y coincidencia)
     if (pass1 && pass2) {
       if (pass1.value.length < 8) {
         e.preventDefault();
@@ -142,6 +142,24 @@ document.addEventListener('DOMContentLoaded', function () {
         notificarError(
           'Contraseña muy corta',
           'La contraseña debe tener al menos 8 caracteres para garantizar su seguridad.'
+        );
+        enfocarCampo(pass1);
+        return false;
+      }
+
+      const tiposCumplidos =
+        (/[A-Z]/.test(pass1.value) ? 1 : 0) +
+        (/[a-z]/.test(pass1.value) ? 1 : 0) +
+        (/[0-9]/.test(pass1.value) ? 1 : 0) +
+        (/[@$!%*?&._\-#]/.test(pass1.value) ? 1 : 0);
+
+      if (tiposCumplidos < 2) {
+        e.preventDefault();
+        e.stopPropagation();
+        pass1.classList.add('is-invalid');
+        notificarError(
+          'Contraseña muy débil',
+          'Tu contraseña debe alcanzar al menos nivel Normal: combina al menos 2 tipos de caracteres (mayúsculas, minúsculas, números o símbolos).'
         );
         enfocarCampo(pass1);
         return false;
