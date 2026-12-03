@@ -4,10 +4,11 @@ from decimal import Decimal
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
+from django.db import IntegrityError
 from django.db.models import Q
 from django.utils import timezone
 from App.models import Usuario, Paquete, Reserva, Pago, Bitacora, PQRS, Calificacion
-from App.utils import crear_notificacion_sistema, registrar_bitacora
+from App.utils import crear_notificacion_sistema, registrar_bitacora, validar_unicidad_usuario
 from App.forms.usuario.forms import PerfilTuristaForm, PerfilGuiaForm, CambiarClaveSeguraForm
 from App.validators import validar_archivo_subido, validar_foto_perfil
 
@@ -227,10 +228,19 @@ def configuracion_usuario_view(request):
 
         # 3. Actualizar Contacto Rápido
         elif accion == 'actualizar_contacto':
+            import re
             first_name = request.POST.get('first_name', '').strip()
             last_name = request.POST.get('last_name', '').strip()
             telefono = request.POST.get('telefono', '').strip()
             residencia = request.POST.get('residencia', '').strip()
+
+            if telefono:
+                if not re.match(r'^\+?[0-9\s\-]{7,20}$', telefono):
+                    messages.error(request, 'Ingresa un número telefónico válido (ej. +57 300 123 4567).')
+                    return redirect('configuracion_usuario')
+                if Usuario.objects.filter(telefono=telefono).exclude(pk=user.pk).exists():
+                    messages.error(request, 'Este número de teléfono ya se encuentra registrado en otra cuenta.')
+                    return redirect('configuracion_usuario')
 
             if first_name:
                 user.first_name = first_name
@@ -241,7 +251,11 @@ def configuracion_usuario_view(request):
             if residencia:
                 user.residencia = residencia
 
-            user.save()
+            try:
+                user.save()
+            except IntegrityError:
+                messages.error(request, 'No se pudo actualizar el contacto porque uno de los datos ya pertenece a otro usuario.')
+                return redirect('configuracion_usuario')
             messages.success(request, 'Información de contacto y datos personales actualizados.', extra_tags='usuario')
             return redirect('configuracion_usuario')
 
@@ -658,19 +672,23 @@ def usuarios_guardar(request):
 
         if user_id:
             user_obj = get_object_or_404(Usuario, pk=user_id)
+            email_norm = email.lower()
 
-            if email and Usuario.objects.filter(email=email).exclude(pk=user_obj.pk).exists():
-                messages.error(request, f"El correo '{email}' ya se encuentra registrado por otro usuario.")
-                return redirect('gestion_usuarios')
-
-            if numero_documento and Usuario.objects.filter(numero_documento=numero_documento).exclude(pk=user_obj.pk).exists():
-                messages.error(request, f"El número de documento '{numero_documento}' ya pertenece a otro usuario.")
+            error_unicidad = validar_unicidad_usuario(
+                email=email_norm,
+                numero_documento=numero_documento,
+                telefono=telefono,
+                exclude_pk=user_obj.pk,
+                requerir_email=True,
+                requerir_documento=True,
+            )
+            if error_unicidad:
+                messages.error(request, error_unicidad)
                 return redirect('gestion_usuarios')
 
             user_obj.first_name = first_name
             user_obj.last_name = last_name
-            if email:
-                user_obj.email = email
+            user_obj.email = email_norm
             user_obj.telefono = telefono
             user_obj.tipo_documento = tipo_documento
             user_obj.numero_documento = numero_documento
@@ -683,7 +701,11 @@ def usuarios_guardar(request):
             if imagen_perfil:
                 user_obj.imagen_perfil = imagen_perfil
 
-            user_obj.save()
+            try:
+                user_obj.save()
+            except IntegrityError:
+                messages.error(request, "No se pudo actualizar el usuario porque el correo, documento o teléfono ya están registrados.")
+                return redirect('gestion_usuarios')
 
             crear_notificacion_sistema(
                 usuario=request.user,
@@ -693,39 +715,44 @@ def usuarios_guardar(request):
             )
             messages.success(request, f"Usuario '{user_obj.username}' actualizado correctamente.", extra_tags='usuario')
         else:
+            email_norm = email.lower()
             username = request.POST.get('username', '').strip()
             if not username:
-                username = email.split('@')[0] if email else f"user_{numero_documento}"
+                username = email_norm.split('@')[0] if email_norm else f"user_{numero_documento}"
 
-            if Usuario.objects.filter(username=username).exists():
-                messages.error(request, f"El nombre de usuario '{username}' ya está en uso.")
-                return redirect('gestion_usuarios')
-
-            if email and Usuario.objects.filter(email=email).exists():
-                messages.error(request, f"El correo '{email}' ya se encuentra registrado.")
-                return redirect('gestion_usuarios')
-
-            if numero_documento and Usuario.objects.filter(numero_documento=numero_documento).exists():
-                messages.error(request, f"El número de documento '{numero_documento}' ya se encuentra registrado.")
+            error_unicidad = validar_unicidad_usuario(
+                username=username,
+                email=email_norm,
+                numero_documento=numero_documento,
+                telefono=telefono,
+                requerir_email=True,
+                requerir_documento=True,
+            )
+            if error_unicidad:
+                messages.error(request, error_unicidad)
                 return redirect('gestion_usuarios')
 
             # Para nuevos registros: Administrador o Cliente (por defecto Cliente)
             rol_input = request.POST.get('rol', '').strip()
             rol = Usuario.Roles.ADMIN if str(rol_input).upper() in ['ADMIN', '1'] else Usuario.Roles.CLIENTE
 
-            user_obj = Usuario.objects.create_user(
-                username=username,
-                email=email,
-                password=password or 'Monagua2026*',
-                first_name=first_name,
-                last_name=last_name,
-                rol=rol,
-                telefono=telefono,
-                tipo_documento=tipo_documento,
-                numero_documento=numero_documento,
-                residencia=residencia,
-                is_staff=(rol == Usuario.Roles.ADMIN)
-            )
+            try:
+                user_obj = Usuario.objects.create_user(
+                    username=username,
+                    email=email_norm,
+                    password=password or 'Monagua2026*',
+                    first_name=first_name,
+                    last_name=last_name,
+                    rol=rol,
+                    telefono=telefono,
+                    tipo_documento=tipo_documento,
+                    numero_documento=numero_documento,
+                    residencia=residencia,
+                    is_staff=(rol == Usuario.Roles.ADMIN)
+                )
+            except IntegrityError:
+                messages.error(request, "No se pudo crear el usuario porque alguno de los datos únicos ya está registrado.")
+                return redirect('gestion_usuarios')
             if imagen_perfil:
                 user_obj.imagen_perfil = imagen_perfil
                 user_obj.save()

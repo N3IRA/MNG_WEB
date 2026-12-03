@@ -1,4 +1,5 @@
 from App.models import Categoria
+from App.utils import validar_valor_unico_normalizado
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import ModelForm
@@ -40,7 +41,13 @@ class CategoriaForm(ModelForm):
         if not re.match(r'^[a-zA-ZáéíóúÁÉÍÓÚñÑ\s]+$', nombre):
             raise ValidationError("El nombre de la categoría solo debe contener letras y espacios, no se permiten números.")
 
-        return nombre
+        return validar_valor_unico_normalizado(
+            Categoria,
+            nombre,
+            instance=self.instance,
+            field_name='nombre',
+            mensaje="Ya existe una categoría con este nombre. Utiliza un nombre diferente.",
+        )
 
     def clean_descripcion(self):
         descripcion = str(self.cleaned_data.get('descripcion', '')).strip()

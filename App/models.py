@@ -1,5 +1,6 @@
 from decimal import Decimal
 from django.db import models
+from django.db.models.functions import Lower
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.utils import timezone
@@ -76,6 +77,17 @@ class Usuario(AbstractUser):
         super().clean()
 
     def save(self, *args, **kwargs):
+        if self.username:
+            self.username = self.username.strip()
+        if self.email:
+            self.email = self.email.strip().lower()
+        if self.telefono is not None:
+            self.telefono = self.telefono.strip()
+        if self.numero_documento is not None:
+            self.numero_documento = self.numero_documento.strip()
+        if self.numero_tarjeta_profesional is not None:
+            self.numero_tarjeta_profesional = self.numero_tarjeta_profesional.strip() or None
+
         # Garantiza que si es superusuario de Django, tome automáticamente el rol ADMIN
         if self.is_superuser and self.rol != self.Roles.ADMIN:
             self.rol = self.Roles.ADMIN
@@ -152,6 +164,18 @@ class Usuario(AbstractUser):
     class Meta:
         verbose_name = 'Usuario'
         verbose_name_plural = 'Usuarios'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['telefono'],
+                condition=~models.Q(telefono=''),
+                name='unique_usuario_telefono_no_vacio',
+            ),
+            models.UniqueConstraint(
+                fields=['numero_tarjeta_profesional'],
+                condition=models.Q(numero_tarjeta_profesional__isnull=False) & ~models.Q(numero_tarjeta_profesional=''),
+                name='unique_usuario_tarjeta_profesional',
+            ),
+        ]
 
     def __str__(self):
         """Retorna el nombre de usuario y su rol como representación textual."""
@@ -658,7 +682,13 @@ class Reserva(models.Model):
     class Meta:
         verbose_name = 'Reserva'
         verbose_name_plural = 'Reservas'
-        constraints = [models.UniqueConstraint(fields=['usuario', 'paquete', 'fecha_inicio'], name='unique_usuario_paquete_fecha_inicio')]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['usuario', 'paquete', 'fecha_inicio'],
+                condition=~models.Q(estado_reserva='cancelada'),
+                name='unique_usuario_paquete_fecha_inicio',
+            )
+        ]
 
     def clean(self):
         super().clean()
@@ -1369,6 +1399,13 @@ class Pago(models.Model):
         verbose_name = 'Pago'
         verbose_name_plural = 'Pagos'
         ordering = ['-fecha_envio']
+        constraints = [
+            models.UniqueConstraint(
+                Lower('referencia'),
+                condition=models.Q(estado_transaccion__in=['pendiente', 'aprobado']),
+                name='unique_pago_referencia_activa',
+            )
+        ]
 
     @property
     def usuario(self):
@@ -1398,6 +1435,21 @@ class Pago(models.Model):
 
     def clean(self):
         super().clean()
+        if self.referencia:
+            ref_limpia = self.referencia.strip()
+            self.referencia = ref_limpia
+            if self.estado_transaccion in ('pendiente', 'aprobado'):
+                qs_ref = Pago.objects.filter(
+                    referencia__iexact=ref_limpia,
+                    estado_transaccion__in=['pendiente', 'aprobado'],
+                )
+                if self.pk:
+                    qs_ref = qs_ref.exclude(pk=self.pk)
+                if qs_ref.exists():
+                    raise ValidationError({
+                        'referencia': 'Ya existe un comprobante registrado con este número de referencia bancaria.'
+                    })
+
         if self.estado_transaccion == 'aprobado':
             if not self.banco_origen:
                 raise ValidationError({'banco_origen': 'Debe especificar el banco de origen para aprobar el comprobante.'})
@@ -1457,6 +1509,15 @@ class Promocion(models.Model):
         if self.porcentaje_descuento is not None:
             if self.porcentaje_descuento < 1 or self.porcentaje_descuento > 100:
                 raise ValidationError({'porcentaje_descuento': 'El porcentaje de descuento debe encontrarse entre 1 y 100.'})
+
+    def save(self, *args, **kwargs):
+        if self.codigo_promocion:
+            self.codigo_promocion = self.codigo_promocion.strip().upper()
+        if not self.codigo_cupon or not str(self.codigo_cupon).strip():
+            self.codigo_cupon = None
+        else:
+            self.codigo_cupon = str(self.codigo_cupon).strip().upper()
+        super().save(*args, **kwargs)
 
     def __str__(self):
         """Retorna el nombre y porcentaje de descuento de la promoción."""

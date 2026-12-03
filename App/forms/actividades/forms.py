@@ -1,4 +1,5 @@
 from App.models import Actividades
+from App.utils import validar_valor_unico_normalizado
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import ModelForm
@@ -39,7 +40,13 @@ class ActividadesForm(ModelForm):
         if not re.search(r'[a-zA-ZáéíóúÁÉÍÓÚñÑ]', nombre):
             raise ValidationError("El nombre de la actividad debe contener letras.")
 
-        return nombre
+        return validar_valor_unico_normalizado(
+            Actividades,
+            nombre,
+            instance=self.instance,
+            field_name='nombre',
+            mensaje="Ya existe una actividad con este nombre. Utiliza un nombre diferente.",
+        )
 
     def clean_descripcion(self):
         descripcion = str(self.cleaned_data.get('descripcion', '')).strip()

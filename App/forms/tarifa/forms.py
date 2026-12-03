@@ -67,3 +67,19 @@ class TarifaForm(ModelForm):
 
         return cleaned_data
 
+    def validate_unique(self):
+        super().validate_unique()
+        if self._errors and forms.forms.NON_FIELD_ERRORS in self._errors:
+            mensajes_unicos = []
+            ya_existe_tarifa = False
+            for err in self._errors[forms.forms.NON_FIELD_ERRORS]:
+                texto_err = str(err)
+                if 'Ya existe un/a Tarifa con este/a' in texto_err or 'Ya existe una tarifa configurada' in texto_err:
+                    if not ya_existe_tarifa:
+                        mensajes_unicos.append("Ya existe una tarifa configurada para este paquete en la temporada seleccionada.")
+                        ya_existe_tarifa = True
+                else:
+                    if texto_err not in mensajes_unicos:
+                        mensajes_unicos.append(texto_err)
+            self._errors[forms.forms.NON_FIELD_ERRORS] = self.error_class(mensajes_unicos)
+

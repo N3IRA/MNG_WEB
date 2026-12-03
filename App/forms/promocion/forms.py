@@ -79,7 +79,7 @@ class PromocionForm(ModelForm):
             raise ValidationError("El código de la promoción es obligatorio.")
         
         # Validar unicidad excluyendo la instancia actual
-        qs = Promocion.objects.filter(codigo_promocion=codigo)
+        qs = Promocion.objects.filter(codigo_promocion__iexact=codigo)
         if self.instance and self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
         if qs.exists():

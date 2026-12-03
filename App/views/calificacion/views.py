@@ -164,6 +164,10 @@ def mis_calificaciones(request):
                 messages.error(request, 'Debes tener al menos una reserva confirmada para poder enviar una calificación.')
                 return redirect('mis_calificaciones')
 
+        if reserva and Calificacion.objects.filter(reserva=reserva, tipo=tipo_final).exists():
+            messages.warning(request, 'Ya registraste una calificación de este tipo para esta reserva.')
+            return redirect('mis_calificaciones')
+
         # 4. Creación de la calificación en el modelo Calificacion
         Calificacion.objects.create(
             reserva=reserva,

@@ -1,5 +1,6 @@
 from django import forms
 from App.models import Blog
+from App.utils import validar_valor_unico_normalizado
 from App.validators import validar_imagen_blog
 
 
@@ -63,7 +64,13 @@ class BlogForm(forms.ModelForm):
             raise forms.ValidationError("El título debe contener al menos 5 caracteres.")
         if titulo.isdigit():
             raise forms.ValidationError("El título no puede contener únicamente números.")
-        return titulo
+        return validar_valor_unico_normalizado(
+            Blog,
+            titulo,
+            instance=self.instance,
+            field_name='titulo',
+            mensaje="Ya existe una publicación de blog con este título. Utiliza un título diferente.",
+        )
 
     def clean_contenido(self):
         contenido = str(self.cleaned_data.get('contenido', '')).strip()

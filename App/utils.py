@@ -991,3 +991,80 @@ def notificar_administradores(mensaje, tipo="Sistema", prioridad="media", reserv
     except Exception as e:
         logger.error(f"Error al notificar administradores: {e}")
         return []
+
+
+def normalizar_texto_unico(valor):
+    """Colapsa espacios múltiples y recorta extremos para comparaciones de unicidad."""
+    import re
+    return re.sub(r'\s+', ' ', str(valor or '').strip())
+
+
+def validar_valor_unico_normalizado(model_cls, valor, instance=None, field_name='nombre', mensaje=None):
+    """
+    Valida que no exista otro registro en `model_cls` con el mismo valor en `field_name`
+    ignorando mayúsculas/minúsculas y espacios múltiples.
+    Retorna el valor limpio o lanza ValidationError.
+    """
+    from django.core.exceptions import ValidationError
+
+    texto_limpio = normalizar_texto_unico(valor)
+    objetivo = texto_limpio.casefold()
+    qs = model_cls.objects.all()
+    if instance is not None and getattr(instance, 'pk', None):
+        qs = qs.exclude(pk=instance.pk)
+
+    for existente in qs.values_list(field_name, flat=True):
+        if normalizar_texto_unico(existente).casefold() == objetivo:
+            raise ValidationError(mensaje or f"Ya existe un registro con este valor en {field_name}.")
+
+    return texto_limpio
+
+
+def validar_unicidad_usuario(
+    *,
+    username=None,
+    email=None,
+    numero_documento=None,
+    telefono=None,
+    numero_tarjeta_profesional=None,
+    exclude_pk=None,
+    requerir_email=True,
+    requerir_documento=True,
+):
+    """
+    Valida reglas de unicidad para cuentas de Usuario (clientes, administradores y guías)
+    sin distinción entre mayúsculas y minúsculas. Retorna un mensaje de error o None si es válido.
+    """
+    from django.contrib.auth import get_user_model
+
+    Usuario = get_user_model()
+    qs_base = Usuario.objects.all()
+    if exclude_pk:
+        qs_base = qs_base.exclude(pk=exclude_pk)
+
+    username_limpio = (username or '').strip()
+    if username is not None and username_limpio:
+        if qs_base.filter(username__iexact=username_limpio).exists():
+            return f"El nombre de usuario '{username_limpio}' ya está en uso."
+
+    email_limpio = (email or '').strip().lower()
+    if requerir_email and not email_limpio:
+        return "El correo electrónico es obligatorio."
+    if email_limpio and qs_base.filter(email__iexact=email_limpio).exists():
+        return f"El correo '{email_limpio}' ya se encuentra registrado."
+
+    doc_limpio = (numero_documento or '').strip()
+    if requerir_documento and not doc_limpio:
+        return "El número de documento es obligatorio."
+    if doc_limpio and qs_base.filter(numero_documento=doc_limpio).exists():
+        return f"El número de documento '{doc_limpio}' ya se encuentra registrado."
+
+    tel_limpio = (telefono or '').strip()
+    if tel_limpio and qs_base.filter(telefono=tel_limpio).exists():
+        return f"El número de teléfono '{tel_limpio}' ya se encuentra registrado."
+
+    tarjeta_limpia = (numero_tarjeta_profesional or '').strip()
+    if tarjeta_limpia and qs_base.filter(numero_tarjeta_profesional__iexact=tarjeta_limpia).exists():
+        return f"La tarjeta profesional '{tarjeta_limpia}' ya se encuentra registrada por otro guía."
+
+    return None

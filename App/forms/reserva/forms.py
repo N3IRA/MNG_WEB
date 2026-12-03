@@ -2,6 +2,7 @@ from datetime import date, timedelta
 import re
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from App.models import Reserva, Usuario, Paquete, Temporada, Tarifa
 
 PATRON_INYECCION = re.compile(
@@ -362,18 +363,31 @@ class ReservaForm(forms.ModelForm):
                     'No hay una temporada o tarifa activa disponible para este paquete en la fecha indicada.'
                 )
 
+            qs_activas = Reserva.objects.filter(
+                paquete=paquete,
+                fecha_inicio=fecha_inicio,
+            ).exclude(estado_reserva='cancelada')
+            if self.instance.pk:
+                qs_activas = qs_activas.exclude(pk=self.instance.pk)
+
             if tipo_cliente == 'registrado' and usuario:
-                qs = Reserva.objects.filter(usuario=usuario, paquete=paquete, fecha_inicio=fecha_inicio)
-                if self.instance.pk:
-                    qs = qs.exclude(pk=self.instance.pk)
-                if qs.exists():
+                criterio = Q(usuario=usuario)
+                if getattr(usuario, 'email', None):
+                    criterio |= Q(cliente_email__iexact=usuario.email.strip())
+                if getattr(usuario, 'numero_documento', None):
+                    criterio |= Q(cliente_documento=usuario.numero_documento.strip())
+                if qs_activas.filter(criterio).exists():
                     raise ValidationError("Este usuario ya tiene una reserva registrada para el mismo paquete en la fecha seleccionada.")
-            elif tipo_cliente == 'presencial' and cliente_email:
-                qs = Reserva.objects.filter(cliente_email__iexact=cliente_email.strip(), paquete=paquete, fecha_inicio=fecha_inicio)
-                if self.instance.pk:
-                    qs = qs.exclude(pk=self.instance.pk)
-                if qs.exists():
-                    raise ValidationError("Ya existe una reserva presencial registrada con este correo para el mismo paquete en la fecha seleccionada.")
+            elif tipo_cliente == 'presencial' and (cliente_email or cliente_doc):
+                criterio = Q()
+                if cliente_email:
+                    email_norm = cliente_email.strip().lower()
+                    criterio |= Q(cliente_email__iexact=email_norm) | Q(usuario__email__iexact=email_norm)
+                if cliente_doc:
+                    doc_norm = str(cliente_doc).strip()
+                    criterio |= Q(cliente_documento=doc_norm) | Q(usuario__numero_documento=doc_norm)
+                if criterio and qs_activas.filter(criterio).exists():
+                    raise ValidationError("Ya existe una reserva registrada con este correo o documento para el mismo paquete en la fecha seleccionada.")
 
         return cleaned_data
 

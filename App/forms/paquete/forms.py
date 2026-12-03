@@ -1,4 +1,5 @@
 from App.models import Paquete, Actividades
+from App.utils import validar_valor_unico_normalizado
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import ModelForm
@@ -125,17 +126,13 @@ class PaqueteForm(ModelForm):
         if not re.search(r'[a-zA-ZáéíóúÁÉÍÓÚñÑ]', nombre):
             raise ValidationError("El nombre del paquete debe contener texto y no solo números.")
 
-        nombre_normalizado = nombre.casefold()
-        duplicados = Paquete.objects.all()
-        if self.instance.pk:
-            duplicados = duplicados.exclude(pk=self.instance.pk)
-
-        for paquete_existente in duplicados:
-            nombre_existente = re.sub(r'\s+', ' ', str(paquete_existente.nombre or '').strip()).casefold()
-            if nombre_existente == nombre_normalizado:
-                raise ValidationError("Ya existe un paquete turístico con este nombre. Utiliza un nombre diferente.")
-
-        return nombre
+        return validar_valor_unico_normalizado(
+            Paquete,
+            nombre,
+            instance=self.instance,
+            field_name='nombre',
+            mensaje="Ya existe un paquete turístico con este nombre. Utiliza un nombre diferente.",
+        )
 
     def clean_descripcion(self):
         descripcion = str(self.cleaned_data.get('descripcion', '')).strip()

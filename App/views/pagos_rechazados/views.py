@@ -2,6 +2,8 @@ from decimal import Decimal
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError
 from django.db.models import Sum
 from django.utils import timezone
 from App.models import Pago, Reserva, Usuario
@@ -62,7 +64,11 @@ def admin_reconsiderar_pago(request, pk):
         pago.estado_transaccion = 'aprobado'
         pago.nota_admin = nota or f"Pago reconsiderado y aprobado por {request.user.get_full_name() or request.user.username}."
         pago.fecha_revision = timezone.now()
-        pago.save()
+        try:
+            pago.save()
+        except (ValidationError, IntegrityError):
+            messages.error(request, f"No se pudo aprobar el pago #{pago.pk}: la referencia bancaria o los datos incumplen las validaciones de unicidad o monto.")
+            return redirect('admin_pagos_rechazados')
 
         if pago.reserva:
             pago.reserva.estado_reserva = 'confirmada'
@@ -93,7 +99,11 @@ def admin_reabrir_pago(request, pk):
         pago.estado_transaccion = 'pendiente'
         pago.fecha_revision = timezone.now()
         pago.nota_admin = f"Pago reabierto para re-validación por {request.user.get_full_name() or request.user.username}."
-        pago.save()
+        try:
+            pago.save()
+        except (ValidationError, IntegrityError):
+            messages.error(request, f"No se pudo reabrir el pago #{pago.pk} porque su referencia bancaria ya está activa en otro comprobante.")
+            return redirect('admin_pagos_rechazados')
 
         if pago.reserva and pago.reserva.usuario:
             crear_notificacion_sistema(

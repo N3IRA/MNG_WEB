@@ -1,4 +1,5 @@
 from App.models import Temporada
+from App.utils import validar_valor_unico_normalizado
 from django import forms
 from django.core.exceptions import ValidationError
 from django.forms import ModelForm
@@ -52,7 +53,13 @@ class TemporadaForm(ModelForm):
             raise ValidationError("El nombre de la temporada debe contener letras (ej: 'Temporada Alta 2026').")
         if nombre.isdigit():
             raise ValidationError("El nombre de la temporada no puede contener únicamente números.")
-        return nombre
+        return validar_valor_unico_normalizado(
+            Temporada,
+            nombre,
+            instance=self.instance,
+            field_name='nombre',
+            mensaje="Ya existe una temporada con este nombre. Utiliza un nombre diferente.",
+        )
 
     def clean(self):
         cleaned_data = super().clean()

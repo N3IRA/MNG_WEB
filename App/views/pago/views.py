@@ -1,12 +1,12 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.db.models import Sum, Q
 from django.utils import timezone
 from App.models import Pago, Reserva, Usuario
 from App.utils import crear_notificacion_sistema, notificar_administradores, registrar_bitacora
-from django.utils import timezone
-from App.models import Usuario
 from App.forms.pago.forms import ComprobantePagoForm
 
 @login_required(login_url='login')
@@ -42,16 +42,27 @@ def enviar_comprobante(request):
             form = ComprobantePagoForm(request.POST, request.FILES)
 
         if form.is_valid():
-            pago = form.save(commit=False)
-            pago.reserva = reserva
-            pago.monto = reserva.penalidad if es_penalidad else reserva.monto_total
-            pago.estado_transaccion = 'pendiente'
-            pago.nota_admin = ''
-            pago.fecha_revision = None
-            pago.fecha_pago = timezone.now()
-            metodo = request.POST.get('metodo_pago', '').strip()
-            pago.metodo_pago = metodo or 'Transferencia Bancaria'
-            pago.save()
+            try:
+                with transaction.atomic():
+                    reserva_locked = Reserva.objects.select_for_update().get(pk=reserva.pk)
+                    pago_actual = Pago.objects.filter(reserva=reserva_locked).first()
+                    if pago_actual and pago_actual.estado_transaccion in ['pendiente', 'aprobado']:
+                        messages.warning(request, "Esta reserva ya tiene un comprobante registrado o en proceso de revisión.")
+                        return redirect('mis_comprobantes')
+
+                    pago = form.save(commit=False)
+                    pago.reserva = reserva_locked
+                    pago.monto = reserva_locked.penalidad if es_penalidad else reserva_locked.monto_total
+                    pago.estado_transaccion = 'pendiente'
+                    pago.nota_admin = ''
+                    pago.fecha_revision = None
+                    pago.fecha_pago = timezone.now()
+                    metodo = request.POST.get('metodo_pago', '').strip()
+                    pago.metodo_pago = metodo or 'Transferencia Bancaria'
+                    pago.save()
+            except (IntegrityError, ValidationError):
+                messages.error(request, "No se pudo registrar el comprobante: la reserva ya tiene un pago activo o el número de referencia ya fue utilizado.")
+                return redirect('mis_comprobantes')
 
             # Registrar en Bitácora del sistema
             registrar_bitacora(
@@ -69,7 +80,7 @@ def enviar_comprobante(request):
                 ip_origen=request.META.get('REMOTE_ADDR'),
             )
 
-            # Notificar al turista
+            # Notificar al turista y a los administradores (sin duplicar alertas)
             crear_notificacion_sistema(
                 usuario=request.user,
                 reserva=reserva,
@@ -79,23 +90,10 @@ def enviar_comprobante(request):
             )
             notificar_administradores(
                 reserva=reserva,
-                mensaje=f"El usuario {request.user} ha enviado un nuevo comprobante de pago para la reserva #{reserva.id}.",
-                tipo="Nuevo Comprobante de Pago",
+                mensaje=f"Nuevo comprobante de pago recibido de {request.user.get_full_name() or request.user.username} para la reserva #{reserva.id}.",
+                tipo="Comprobante de Pago",
                 prioridad="alta"
             )
-
-            # Notificar a los administradores para su oportuna revisión
-            admins = Usuario.objects.filter(is_active=True).filter(
-                Q(is_staff=True) | Q(rol=Usuario.Roles.ADMIN)
-            ).distinct()
-            for admin_user in admins:
-                crear_notificacion_sistema(
-                    usuario=admin_user,
-                    reserva=reserva,
-                    mensaje=f"Nuevo comprobante de pago recibido de {request.user.get_full_name() or request.user.username} para la reserva #{reserva.id}.",
-                    tipo="Comprobante de Pago",
-                    prioridad="alta"
-                )
 
             messages.success(request, "¡Tu comprobante de pago ha sido enviado exitosamente y será revisado en breve!", extra_tags='comprobante')
             return redirect('mis_comprobantes')

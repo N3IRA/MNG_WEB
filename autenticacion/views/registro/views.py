@@ -4,6 +4,7 @@ import logging
 from django.shortcuts import render, redirect
 from django.contrib.auth import login
 from django.contrib import messages
+from django.db import IntegrityError
 from django.conf import settings
 from django.core.cache import cache
 from django.core.mail import send_mail
@@ -204,7 +205,11 @@ def verificar_otp_registro_vista(request):
                     c_val = str(reg_data['ciudad']).strip()
                     user.ciudad = int(c_val) if c_val.isdigit() else None
 
-                user.save()
+                try:
+                    user.save()
+                except IntegrityError:
+                    messages.error(request, 'El usuario, correo, documento o teléfono ya se encuentran registrados en el sistema.')
+                    return redirect('registro')
 
                 login(request, user, backend='django.contrib.auth.backends.ModelBackend')
                 messages.success(request, f'¡Registro exitoso! Bienvenido a la familia Monagua, {user.first_name}.')

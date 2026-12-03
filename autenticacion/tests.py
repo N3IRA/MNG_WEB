@@ -223,4 +223,51 @@ class RegistroOtpDeduplicacionTestCase(TestCase):
         self.assertEqual(len(mail.outbox), 1)
 
 
+class RegistroDuplicadosTestCase(TestCase):
+    """Verifica el rechazo de duplicados en RegistroForm (username, email, documento y teléfono)."""
+
+    def setUp(self):
+        self.client = Client()
+        Usuario.objects.create_user(
+            username='viajero_unico',
+            email='viajero@monagua.test',
+            password='Password123!',
+            first_name='Sofia',
+            last_name='Lopez',
+            tipo_documento='CC',
+            numero_documento='1098000111',
+            telefono='3110001111',
+        )
+        self.base_data = {
+            'first_name': 'Nuevo',
+            'last_name': 'Viajero',
+            'username': 'nuevo_viajero_ok',
+            'email': 'nuevo@monagua.test',
+            'tipo_documento': 'CC',
+            'numero_documento': '1098000222',
+            'telefono': '3110002222',
+            'password': 'Password123!',
+            'confirmar_password': 'Password123!',
+            'pais': 'COL',
+            'departamento': 100,
+            'ciudad': 200,
+        }
+
+    def test_registro_rechaza_campos_unicos_duplicados(self):
+        casos = [
+            ('username', 'VIAJERO_UNICO'),
+            ('email', 'VIAJERO@MONAGUA.TEST'),
+            ('numero_documento', '1098000111'),
+            ('telefono', '3110001111'),
+        ]
+        for campo, valor_dup in casos:
+            with self.subTest(campo=campo):
+                datos = dict(self.base_data)
+                datos[campo] = valor_dup
+                form = RegistroForm(data=datos)
+                self.assertFalse(form.is_valid())
+                self.assertIn(campo, form.errors)
+
+
+
 

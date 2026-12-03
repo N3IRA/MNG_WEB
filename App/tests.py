@@ -2477,6 +2477,419 @@ class ReservaPresencialSinCuentaTests(TestCase):
         self.assertContains(res_post_duplicado, 'Este usuario ya tiene una reserva registrada para el mismo paquete en la fecha seleccionada.')
 
 
+class RegistrosDuplicadosTests(TestCase):
+    """
+    Suite integral para verificar el rechazo de registros duplicados en todos los módulos:
+    - Catálogo: Categorías, Actividades, Paquetes, Temporadas, Tarifas, Promociones y Blogs.
+    - Usuarios y Guías: Creación/edición admin, perfil y configuración de contacto.
+    - Reservas: Presenciales (correo y documento), cruce con registrados y re-reserva tras cancelación.
+    - Pagos y Calificaciones: Referencia bancaria única activa y calificación única por reserva/tipo.
+    """
+
+    def setUp(self):
+        self.client = Client()
+        self.admin = Usuario.objects.create_user(
+            username='admin_dup',
+            email='admin_dup@monagua.com',
+            password='Password123#',
+            first_name='Admin',
+            last_name='Dup',
+            tipo_documento='CC',
+            numero_documento='9000000001',
+            telefono='3100000001',
+            rol=Usuario.Roles.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+        )
+        self.turista = Usuario.objects.create_user(
+            username='turista_dup',
+            email='turista_dup@monagua.com',
+            password='Password123#',
+            first_name='Ana',
+            last_name='Torres',
+            tipo_documento='CC',
+            numero_documento='9000000002',
+            telefono='3100000002',
+            rol=Usuario.Roles.CLIENTE,
+        )
+        self.guia = Usuario.objects.create_user(
+            username='guia_dup',
+            email='guia_dup@monagua.com',
+            password='Password123#',
+            first_name='Camilo',
+            last_name='Rojas',
+            tipo_documento='CC',
+            numero_documento='9000000003',
+            telefono='3100000003',
+            numero_tarjeta_profesional='RNT-1001',
+            rol=Usuario.Roles.GUIA,
+        )
+        self.categoria = Categoria.objects.create(nombre='Aventura', descripcion='Deportes extremos', estado=True)
+        self.paquete = Paquete.objects.create(
+            nombre='Tour Laguna Negra',
+            descripcion='Aventura ecológica',
+            categoria=self.categoria,
+            punto_encuentro='Plaza de Mongua',
+            hora_encuentro='08:00:00',
+            dias_duracion=1,
+            noches_duracion=0,
+            estado=True,
+            imagen=self._crear_gif('paquete.gif'),
+        )
+        self.temporada = Temporada.objects.create(
+            nombre='Temporada Alta',
+            descripcion='Temporada alta del año',
+            fecha_inicio=date.today() - timedelta(days=2),
+            fecha_fin=date.today() + timedelta(days=90),
+            estado=True,
+        )
+        self.tarifa = Tarifa.objects.create(
+            paquete=self.paquete,
+            temporada=self.temporada,
+            precio_adulto=Decimal('120000.00'),
+            precio_menor=Decimal('80000.00'),
+            estado=True,
+        )
+
+    def _crear_gif(self, nombre='img.gif'):
+        gif_bytes = b'GIF89a\x01\x00\x01\x00\x80\x00\x00\xff\xff\xff\x00\x00\x00!\xf9\x04\x01\x00\x00\x00\x00,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;'
+        return SimpleUploadedFile(nombre, gif_bytes, content_type='image/gif')
+
+    def test_categoria_rechaza_duplicado_case_insensitive_y_permite_editar_misma(self):
+        from App.forms.categoria.forms import CategoriaForm
+        form_dup = CategoriaForm(data={'nombre': '  aventura ', 'descripcion': 'Otra descripción', 'estado': True})
+        self.assertFalse(form_dup.is_valid())
+        self.assertIn('nombre', form_dup.errors)
+
+        form_edit = CategoriaForm(
+            data={'nombre': 'Aventura', 'descripcion': 'Descripción actualizada', 'estado': True},
+            instance=self.categoria,
+        )
+        self.assertTrue(form_edit.is_valid(), form_edit.errors)
+
+    def test_actividad_y_temporada_y_blog_rechazan_nombres_duplicados(self):
+        from App.models import Actividades, Blog
+        from App.forms.actividades.forms import ActividadesForm
+        from App.forms.temporada.forms import TemporadaForm
+        from App.forms.blog.forms import BlogForm
+
+        Actividades.objects.create(nombre='Senderismo Guiado', descripcion='Caminata por senderos', estado=True)
+        form_act = ActividadesForm(data={'nombre': '  senderismo   guiado ', 'descripcion': 'Caminata nueva', 'estado': True})
+        self.assertFalse(form_act.is_valid())
+        self.assertIn('nombre', form_act.errors)
+
+        form_temp = TemporadaForm(data={
+            'nombre': '  temporada   alta ',
+            'descripcion': 'Otra',
+            'fecha_inicio': (date.today() + timedelta(days=1)).isoformat(),
+            'fecha_fin': (date.today() + timedelta(days=15)).isoformat(),
+            'estado': True,
+        })
+        self.assertFalse(form_temp.is_valid())
+        self.assertIn('nombre', form_temp.errors)
+
+        Blog.objects.create(usuario=self.admin, titulo='Senderos de Mongua', contenido='Contenido largo válido para publicación del blog.')
+        form_blog = BlogForm(data={
+            'titulo': '  senderos   de   mongua ',
+            'contenido': 'Otro contenido suficientemente largo para validar el formulario.',
+            'estado': True,
+        })
+        self.assertFalse(form_blog.is_valid())
+        self.assertIn('titulo', form_blog.errors)
+
+    def test_paquete_rechaza_duplicado_normalizado(self):
+        from App.models import Actividades
+        from App.forms.paquete.forms import PaqueteForm
+
+        act = Actividades.objects.create(nombre='Avistamiento', descripcion='Aves', estado=True)
+        form_paq = PaqueteForm(
+            data={
+                'nombre': '  tour   laguna   negra ',
+                'categoria': self.categoria.id,
+                'descripcion': 'Descripción de prueba suficientemente larga',
+                'dias_duracion': 1,
+                'noches_duracion': 0,
+                'punto_encuentro': 'Plaza Central',
+                'hora_encuentro': '08:00',
+                'actividades': [act.id],
+                'estado': True,
+            },
+            files={'imagen': self._crear_gif('paq_dup.gif')},
+        )
+        self.assertFalse(form_paq.is_valid())
+        self.assertIn('nombre', form_paq.errors)
+
+    def test_tarifa_duplicada_muestra_un_solo_mensaje_consolidado(self):
+        from App.forms.tarifa.forms import TarifaForm
+        form_tar = TarifaForm(data={
+            'paquete': self.paquete.id,
+            'temporada': self.temporada.id,
+            'precio_adulto': '150000',
+            'precio_menor': '90000',
+            'estado': True,
+        })
+        self.assertFalse(form_tar.is_valid())
+        self.assertIn('__all__', form_tar.errors)
+        self.assertEqual(len(form_tar.errors['__all__']), 1)
+
+    def test_promocion_rechaza_codigo_duplicado_y_permite_multiples_sin_cupon(self):
+        from App.models import Promocion
+        from App.forms.promocion.forms import PromocionForm
+
+        Promocion.objects.create(
+            nombre='Promo 1',
+            descripcion='Primera promo',
+            porcentaje_descuento=10,
+            fecha_inicio=date.today(),
+            fecha_fin=date.today() + timedelta(days=10),
+            codigo_promocion='PROMO-10',
+            codigo_cupon='',
+            activa=True,
+        )
+        p2 = Promocion.objects.create(
+            nombre='Promo 2',
+            descripcion='Segunda promo sin cupón',
+            porcentaje_descuento=15,
+            fecha_inicio=date.today(),
+            fecha_fin=date.today() + timedelta(days=10),
+            codigo_promocion='PROMO-15',
+            codigo_cupon='',
+            activa=True,
+        )
+        self.assertIsNone(p2.codigo_cupon)
+
+        form_dup = PromocionForm(data={
+            'nombre': 'Promo Repetida',
+            'codigo_promocion': 'promo-10',
+            'porcentaje_descuento': 20,
+            'fecha_inicio': date.today().isoformat(),
+            'fecha_fin': (date.today() + timedelta(days=10)).isoformat(),
+            'descripcion': 'Descripción válida',
+            'activa': True,
+        })
+        self.assertFalse(form_dup.is_valid())
+        self.assertIn('codigo_promocion', form_dup.errors)
+
+    def test_usuarios_admin_rechaza_duplicados_case_insensitive_telefono_y_doc_vacio(self):
+        self.client.force_login(self.admin)
+        total_inicial = Usuario.objects.count()
+
+        # 1. Email con distinta capitalización
+        res_email = self.client.post(reverse('usuarios_guardar'), {
+            'username': 'nuevo_user_1',
+            'email': 'Turista_Dup@Monagua.Com',
+            'first_name': 'Pedro',
+            'last_name': 'Sánchez',
+            'tipo_documento': 'CC',
+            'numero_documento': '9000000091',
+            'telefono': '3100000091',
+            'rol': 'CLIENTE',
+        })
+        self.assertEqual(res_email.status_code, 302)
+        self.assertEqual(Usuario.objects.count(), total_inicial)
+
+        # 2. Username con distinta capitalización
+        res_user = self.client.post(reverse('usuarios_guardar'), {
+            'username': 'TURISTA_DUP',
+            'email': 'otro_email_92@monagua.com',
+            'first_name': 'Pedro',
+            'last_name': 'Sánchez',
+            'tipo_documento': 'CC',
+            'numero_documento': '9000000092',
+            'telefono': '3100000092',
+            'rol': 'CLIENTE',
+        })
+        self.assertEqual(res_user.status_code, 302)
+        self.assertEqual(Usuario.objects.count(), total_inicial)
+
+        # 3. Teléfono duplicado
+        res_tel = self.client.post(reverse('usuarios_guardar'), {
+            'username': 'nuevo_user_3',
+            'email': 'otro_email_93@monagua.com',
+            'first_name': 'Pedro',
+            'last_name': 'Sánchez',
+            'tipo_documento': 'CC',
+            'numero_documento': '9000000093',
+            'telefono': '3100000002',
+            'rol': 'CLIENTE',
+        })
+        self.assertEqual(res_tel.status_code, 302)
+        self.assertEqual(Usuario.objects.count(), total_inicial)
+
+        # 4. Documento vacío no debe crashear (HTTP 500) ni duplicar
+        res_doc_vacio = self.client.post(reverse('usuarios_guardar'), {
+            'username': 'nuevo_user_4',
+            'email': 'otro_email_94@monagua.com',
+            'first_name': 'Pedro',
+            'last_name': 'Sánchez',
+            'tipo_documento': 'CC',
+            'numero_documento': '',
+            'telefono': '3100000094',
+            'rol': 'CLIENTE',
+        })
+        self.assertEqual(res_doc_vacio.status_code, 302)
+        self.assertEqual(Usuario.objects.count(), total_inicial)
+
+    def test_guias_admin_y_perfil_rechazan_tarjeta_y_telefono_duplicados(self):
+        self.client.force_login(self.admin)
+        total_inicial = Usuario.objects.count()
+
+        res_tarjeta = self.client.post(reverse('guias_guardar'), {
+            'username': 'guia_nuevo_1',
+            'email': 'guia_nuevo_1@monagua.com',
+            'first_name': 'Luis',
+            'last_name': 'Díaz',
+            'tipo_documento': 'CC',
+            'numero_documento': '9000000095',
+            'telefono': '3100000095',
+            'numero_tarjeta_profesional': 'rnt-1001',
+        })
+        self.assertEqual(res_tarjeta.status_code, 302)
+        self.assertEqual(Usuario.objects.count(), total_inicial)
+
+        # PerfilTuristaForm rechaza teléfono de otro usuario
+        form_perfil = PerfilTuristaForm(
+            data={'first_name': 'Ana', 'last_name': 'Torres', 'telefono': '3100000003'},
+            instance=self.turista,
+        )
+        self.assertFalse(form_perfil.is_valid())
+        self.assertIn('telefono', form_perfil.errors)
+
+        # Configuracion contacto rechaza teléfono de otro usuario
+        self.client.force_login(self.turista)
+        res_cfg = self.client.post(reverse('configuracion_usuario'), {
+            'accion': 'actualizar_contacto',
+            'telefono': '3100000003',
+        })
+        self.assertEqual(res_cfg.status_code, 302)
+        self.turista.refresh_from_db()
+        self.assertEqual(self.turista.telefono, '3100000002')
+
+    def test_reserva_presencial_rechaza_documento_duplicado_y_permite_tras_cancelacion(self):
+        from App.forms.reserva.forms import ReservaForm
+
+        fecha = date.today() + timedelta(days=10)
+        f1 = ReservaForm(data={
+            'tipo_cliente': 'presencial',
+            'cliente_nombre': 'Juan Pérez',
+            'cliente_email': 'juan1@monagua.com',
+            'cliente_tipo_documento': 'CC',
+            'cliente_documento': '1050998877',
+            'cliente_telefono': '3120001122',
+            'paquete': self.paquete.id,
+            'fecha_inicio': fecha.isoformat(),
+            'numero_adultos': 1,
+            'numero_menores': 0,
+            'estado_reserva': 'pendiente',
+        })
+        self.assertTrue(f1.is_valid(), f1.errors)
+        f1.save()
+
+        # Mismo documento con distinto correo en el mismo paquete y fecha -> rechazado
+        f2 = ReservaForm(data={
+            'tipo_cliente': 'presencial',
+            'cliente_nombre': 'Juan Pérez',
+            'cliente_email': 'juan2@monagua.com',
+            'cliente_tipo_documento': 'CC',
+            'cliente_documento': '1050998877',
+            'cliente_telefono': '3120001122',
+            'paquete': self.paquete.id,
+            'fecha_inicio': fecha.isoformat(),
+            'numero_adultos': 1,
+            'numero_menores': 0,
+            'estado_reserva': 'pendiente',
+        })
+        self.assertFalse(f2.is_valid())
+
+        # Reserva cancelada permite volver a reservar mismo usuario, paquete y fecha
+        fecha_can = date.today() + timedelta(days=14)
+        Reserva.objects.create(
+            usuario=self.turista,
+            paquete=self.paquete,
+            fecha_inicio=fecha_can,
+            numero_adultos=1,
+            numero_menores=0,
+            estado_reserva='cancelada',
+            estado_cancelacion='aprobada',
+        )
+        self.client.force_login(self.turista)
+        res_rebook = self.client.post(reverse('guardar_reserva', args=[self.paquete.id]), {
+            'fecha': fecha_can.isoformat(),
+            'adultos': '2',
+            'menores': '0',
+        })
+        self.assertRedirects(res_rebook, reverse('mis_reservas_usuario'))
+        self.assertEqual(
+            Reserva.objects.filter(usuario=self.turista, paquete=self.paquete, fecha_inicio=fecha_can, estado_reserva='pendiente').count(),
+            1,
+        )
+
+    def test_pago_rechaza_referencia_duplicada_activa_y_calificacion_unica_por_reserva(self):
+        from App.models import Calificacion
+
+        r1 = Reserva.objects.create(
+            usuario=self.turista,
+            paquete=self.paquete,
+            fecha_inicio=date.today() + timedelta(days=16),
+            numero_adultos=1,
+            numero_menores=0,
+            estado_reserva='pendiente',
+        )
+        r2 = Reserva.objects.create(
+            usuario=self.turista,
+            paquete=self.paquete,
+            fecha_inicio=date.today() + timedelta(days=17),
+            numero_adultos=1,
+            numero_menores=0,
+            estado_reserva='pendiente',
+        )
+        self.client.force_login(self.turista)
+
+        res_p1 = self.client.post(reverse('enviar_comprobante'), {
+            'reserva': r1.id,
+            'referencia': 'CUS-UNICA-777',
+            'banco_origen': 'Nequi',
+            'metodo_pago': 'Transferencia Bancaria',
+            'imagen_comprobante': self._crear_gif('p1.gif'),
+        })
+        self.assertRedirects(res_p1, reverse('mis_comprobantes'))
+        # Solo 1 notificación por administrador (sin duplicar)
+        self.assertEqual(Notificacion.objects.filter(usuario=self.admin, reserva=r1).count(), 1)
+
+        # Segundo pago con misma referencia (case-insensitive) en otra reserva -> rechazado
+        res_p2 = self.client.post(reverse('enviar_comprobante'), {
+            'reserva': r2.id,
+            'referencia': 'cus-unica-777',
+            'banco_origen': 'Nequi',
+            'metodo_pago': 'Transferencia Bancaria',
+            'imagen_comprobante': self._crear_gif('p2.gif'),
+        })
+        self.assertEqual(res_p2.status_code, 200)
+        self.assertContains(res_p2, 'ya fue registrado en otro comprobante')
+        self.assertFalse(Pago.objects.filter(reserva=r2).exists())
+
+        # Calificación única por reserva confirmada y tipo
+        pago1 = Pago.objects.get(reserva=r1)
+        pago1.estado_transaccion = 'aprobado'
+        pago1.save()
+        r1.refresh_from_db()
+
+        self.client.post(reverse('mis_calificaciones'), {
+            'tipo': f'paquete_{self.paquete.id}',
+            'titulo': 'Excelente tour',
+            'comentario': 'Muy buena experiencia en la laguna.',
+            'puntaje_estrellas': '5',
+        })
+        self.client.post(reverse('mis_calificaciones'), {
+            'tipo': f'paquete_{self.paquete.id}',
+            'titulo': 'Segundo intento duplicado',
+            'comentario': 'Otro comentario repetido para la misma reserva.',
+            'puntaje_estrellas': '4',
+        })
+        self.assertEqual(Calificacion.objects.filter(reserva=r1, tipo='experiencia').count(), 1)
+
+
+
 
 
 

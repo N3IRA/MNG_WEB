@@ -1,8 +1,9 @@
+from django.db import IntegrityError
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from App.models import Usuario
-from App.utils import crear_notificacion_sistema
+from App.utils import crear_notificacion_sistema, validar_unicidad_usuario
 from App.validators import validar_archivo_subido, validar_foto_perfil
 
 
@@ -92,24 +93,29 @@ def guias_guardar(request):
         if user_id:
             # Actualización
             user_obj = get_object_or_404(Usuario, pk=user_id)
+            email_norm = email.lower()
 
-            if email and Usuario.objects.filter(email=email).exclude(pk=user_obj.pk).exists():
-                messages.error(request, f"El correo '{email}' ya se encuentra registrado por otro usuario.")
-                return redirect('gestion_guias')
-
-            if numero_documento and Usuario.objects.filter(numero_documento=numero_documento).exclude(pk=user_obj.pk).exists():
-                messages.error(request, f"El número de documento '{numero_documento}' ya pertenece a otro usuario.")
+            error_unicidad = validar_unicidad_usuario(
+                email=email_norm,
+                numero_documento=numero_documento,
+                telefono=telefono,
+                numero_tarjeta_profesional=tarjeta_profesional,
+                exclude_pk=user_obj.pk,
+                requerir_email=True,
+                requerir_documento=True,
+            )
+            if error_unicidad:
+                messages.error(request, error_unicidad)
                 return redirect('gestion_guias')
 
             user_obj.first_name = first_name
             user_obj.last_name = last_name
-            if email:
-                user_obj.email = email
+            user_obj.email = email_norm
             user_obj.telefono = telefono
             user_obj.tipo_documento = tipo_documento
             user_obj.numero_documento = numero_documento
             user_obj.residencia = residencia
-            user_obj.numero_tarjeta_profesional = tarjeta_profesional
+            user_obj.numero_tarjeta_profesional = tarjeta_profesional or None
             user_obj.experiencia_anos = experiencia_anos
             user_obj.descripcion_experiencia = descripcion_experiencia
             user_obj.entidad_salud = entidad_salud
@@ -121,7 +127,11 @@ def guias_guardar(request):
             if imagen_perfil:
                 user_obj.imagen_perfil = imagen_perfil
 
-            user_obj.save()
+            try:
+                user_obj.save()
+            except IntegrityError:
+                messages.error(request, "No se pudo actualizar el guía porque alguno de los datos únicos ya pertenece a otro usuario.")
+                return redirect('gestion_guias')
 
             crear_notificacion_sistema(
                 usuario=request.user,
@@ -132,38 +142,44 @@ def guias_guardar(request):
             messages.success(request, f"Guía '{user_obj.get_full_name() or user_obj.username}' actualizado correctamente.", extra_tags='guia')
         else:
             # Nuevo Registro
+            email_norm = email.lower()
             username = request.POST.get('username', '').strip()
             if not username:
-                username = email.split('@')[0] if email else f"guia_{numero_documento}"
+                username = email_norm.split('@')[0] if email_norm else f"guia_{numero_documento}"
 
-            if Usuario.objects.filter(username=username).exists():
-                messages.error(request, f"El nombre de usuario '{username}' ya está en uso.")
-                return redirect('gestion_guias')
-
-            if email and Usuario.objects.filter(email=email).exists():
-                messages.error(request, f"El correo '{email}' ya se encuentra registrado.")
-                return redirect('gestion_guias')
-
-            if numero_documento and Usuario.objects.filter(numero_documento=numero_documento).exists():
-                messages.error(request, f"El documento '{numero_documento}' ya se encuentra registrado.")
-                return redirect('gestion_guias')
-
-            user_obj = Usuario.objects.create_user(
+            error_unicidad = validar_unicidad_usuario(
                 username=username,
-                email=email,
-                password=password or 'MonaguaGuia2026*',
-                first_name=first_name,
-                last_name=last_name,
-                rol=Usuario.Roles.GUIA,
-                telefono=telefono,
-                tipo_documento=tipo_documento,
+                email=email_norm,
                 numero_documento=numero_documento,
-                residencia=residencia,
+                telefono=telefono,
                 numero_tarjeta_profesional=tarjeta_profesional,
-                experiencia_anos=experiencia_anos,
-                descripcion_experiencia=descripcion_experiencia,
-                entidad_salud=entidad_salud,
+                requerir_email=True,
+                requerir_documento=True,
             )
+            if error_unicidad:
+                messages.error(request, error_unicidad)
+                return redirect('gestion_guias')
+
+            try:
+                user_obj = Usuario.objects.create_user(
+                    username=username,
+                    email=email_norm,
+                    password=password or 'MonaguaGuia2026*',
+                    first_name=first_name,
+                    last_name=last_name,
+                    rol=Usuario.Roles.GUIA,
+                    telefono=telefono,
+                    tipo_documento=tipo_documento,
+                    numero_documento=numero_documento,
+                    residencia=residencia,
+                    numero_tarjeta_profesional=tarjeta_profesional or None,
+                    experiencia_anos=experiencia_anos,
+                    descripcion_experiencia=descripcion_experiencia,
+                    entidad_salud=entidad_salud,
+                )
+            except IntegrityError:
+                messages.error(request, "No se pudo registrar el guía porque alguno de los datos únicos ya está en uso.")
+                return redirect('gestion_guias')
 
             if imagen_perfil:
                 user_obj.imagen_perfil = imagen_perfil

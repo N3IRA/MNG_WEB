@@ -14,7 +14,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.messages.views import SuccessMessageMixin
 from django.contrib import messages
 from django.db.models import Count, Q, Sum
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.http import HttpResponse
 
@@ -215,6 +215,9 @@ class CrearReservaAdminView(CreateView):
             else:
                 for err in exc.messages:
                     form.add_error(None, err)
+            return self.form_invalid(form)
+        except IntegrityError:
+            form.add_error(None, "Este usuario ya tiene una reserva registrada para el mismo paquete en la fecha seleccionada.")
             return self.form_invalid(form)
 
         if self.object.usuario:
@@ -894,11 +897,16 @@ def guardar_reserva(request, paquete_id):
             messages.error(request, "El cupo de menores no puede superar las 10 personas.")
             return redirect(f"/reservas/reservar/?paquete_id={paquete_id}")
 
+        criterio_dup = Q(usuario=request.user)
+        if getattr(request.user, 'email', None):
+            criterio_dup |= Q(cliente_email__iexact=request.user.email.strip())
+        if getattr(request.user, 'numero_documento', None):
+            criterio_dup |= Q(cliente_documento=request.user.numero_documento.strip())
+
         ya_existe = Reserva.objects.filter(
-            usuario=request.user,
             paquete=paquete,
-            fecha_inicio=fecha_date
-        ).exists()
+            fecha_inicio=fecha_date,
+        ).exclude(estado_reserva='cancelada').filter(criterio_dup).exists()
 
         if ya_existe:
             messages.warning(
@@ -907,14 +915,22 @@ def guardar_reserva(request, paquete_id):
             )
             return redirect(f"/reservas/reservar/?paquete_id={paquete_id}")
 
-        reserva = Reserva.objects.create(
-            usuario=request.user,
-            paquete=paquete,
-            fecha_inicio=fecha_date,
-            numero_adultos=adultos,
-            numero_menores=menores,
-            estado_reserva='pendiente'
-        )
+        try:
+            with transaction.atomic():
+                reserva = Reserva.objects.create(
+                    usuario=request.user,
+                    paquete=paquete,
+                    fecha_inicio=fecha_date,
+                    numero_adultos=adultos,
+                    numero_menores=menores,
+                    estado_reserva='pendiente'
+                )
+        except IntegrityError:
+            messages.warning(
+                request,
+                f"Ya tienes una reserva para {paquete.nombre} en la fecha {fecha_viaje}. No se puede crear otra reserva para el mismo paquete y fecha."
+            )
+            return redirect(f"/reservas/reservar/?paquete_id={paquete_id}")
 
         crear_notificacion_sistema(
             usuario=request.user,

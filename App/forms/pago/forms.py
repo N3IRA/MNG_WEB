@@ -147,6 +147,16 @@ class ComprobantePagoForm(forms.ModelForm):
             raise ValidationError("La referencia no puede exceder 100 caracteres.")
         if not re.match(r'^[A-Za-z0-9\-_#\s\.]+$', referencia):
             raise ValidationError("La referencia contiene caracteres no permitidos. Solo se admiten letras, números, puntos y guiones.")
+
+        qs_dup = Pago.objects.filter(
+            referencia__iexact=referencia,
+            estado_transaccion__in=['pendiente', 'aprobado'],
+        )
+        if self.instance and self.instance.pk:
+            qs_dup = qs_dup.exclude(pk=self.instance.pk)
+        if qs_dup.exists():
+            raise ValidationError("Este número de referencia ya fue registrado en otro comprobante de pago.")
+
         return referencia
 
     def clean_descripcion(self):

@@ -87,6 +87,11 @@ class PerfilTuristaForm(forms.ModelForm):
             # Permitir dígitos, espacios, guiones y el prefijo '+'
             if not re.match(r'^\+?[0-9\s\-]{7,20}$', telefono):
                 raise ValidationError("Ingresa un número telefónico válido (ej. +57 300 123 4567).")
+            qs = Usuario.objects.filter(telefono=telefono)
+            if self.instance and self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise ValidationError("Este número de teléfono ya se encuentra registrado en otra cuenta.")
         return telefono
 
     def clean_imagen_perfil(self):
@@ -122,6 +127,16 @@ class PerfilGuiaForm(PerfilTuristaForm):
                 'placeholder': 'EPS / Entidad de salud'
             }),
         }
+
+    def clean_numero_tarjeta_profesional(self):
+        tarjeta = (self.cleaned_data.get('numero_tarjeta_profesional') or '').strip()
+        if tarjeta:
+            qs = Usuario.objects.filter(numero_tarjeta_profesional__iexact=tarjeta)
+            if self.instance and self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise ValidationError("Esta tarjeta profesional ya está registrada por otro guía.")
+        return tarjeta or None
 
 
 class CambiarClaveSeguraForm(forms.Form):
