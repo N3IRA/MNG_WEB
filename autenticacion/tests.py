@@ -200,4 +200,27 @@ class RegistroOtpDeduplicacionTestCase(TestCase):
         # No debe enviarse correo adicional
         self.assertEqual(len(mail.outbox), 1)
 
+    def test_registro_error_password_no_bloquea_y_permite_reintento(self):
+        """
+        Verifica que al enviar una contraseña inválida (corta o no coincidente):
+        - No se exponga la contraseña dentro del x-data de Alpine.js (evitando rotura con comillas).
+        - Se marque el error con data-server-error="true" para su limpieza automática al editar.
+        - Se permita corregir y reenviar exitosamente sin necesidad de recargar la página.
+        """
+        datos_invalidos = dict(self.datos_registro)
+        datos_invalidos['password'] = "mal'123"
+        datos_invalidos['confirmar_password'] = "otra'456"
+
+        resp_err = self.client.post(reverse('registro'), datos_invalidos)
+        self.assertEqual(resp_err.status_code, 200)
+        self.assertContains(resp_err, 'data-server-error="true"')
+        self.assertNotContains(resp_err, "mal'123")
+        self.assertNotContains(resp_err, "otra'456")
+
+        # Reintento con contraseñas válidas y coincidentes
+        resp_ok = self.client.post(reverse('registro'), self.datos_registro)
+        self.assertRedirects(resp_ok, reverse('verificar_otp_registro'))
+        self.assertEqual(len(mail.outbox), 1)
+
+
 

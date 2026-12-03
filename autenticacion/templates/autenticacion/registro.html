@@ -77,7 +77,7 @@
               required
             />
             {% if form.first_name.errors %}
-            <div class="invalid-feedback ms-3 d-block">
+            <div class="invalid-feedback ms-3 d-block" data-server-error="true">
               {{ form.first_name.errors.0 }}
             </div>
             {% endif %}
@@ -93,7 +93,7 @@
               required
             />
             {% if form.last_name.errors %}
-            <div class="invalid-feedback ms-3 d-block">
+            <div class="invalid-feedback ms-3 d-block" data-server-error="true">
               {{ form.last_name.errors.0 }}
             </div>
             {% endif %}
@@ -130,7 +130,7 @@
         </div>
         <div id="username-feedback">
           {% if form.username.errors %}
-          <div class="invalid-feedback ms-3 d-block">
+          <div class="invalid-feedback ms-3 d-block" data-server-error="true">
             {{ form.username.errors.0 }}
           </div>
           {% endif %}
@@ -166,7 +166,7 @@
               </option>
             </select>
             {% if form.tipo_documento.errors %}
-            <div class="invalid-feedback ms-3 d-block">
+            <div class="invalid-feedback ms-3 d-block" data-server-error="true">
               {{ form.tipo_documento.errors.0 }}
             </div>
             {% endif %}
@@ -198,7 +198,7 @@
             />
             <div id="documento-feedback">
               {% if form.numero_documento.errors %}
-              <div class="invalid-feedback ms-3 d-block">
+              <div class="invalid-feedback ms-3 d-block" data-server-error="true">
                 {{ form.numero_documento.errors.0 }}
               </div>
               {% endif %}
@@ -250,7 +250,7 @@
           </div>
         </div>
         {% if form.pais.errors or form.departamento.errors or form.ciudad.errors %}
-        <div class="invalid-feedback ms-3 d-block">
+        <div class="invalid-feedback ms-3 d-block" data-server-error="true">
           {{ form.pais.errors.0|default:form.departamento.errors.0|default:form.ciudad.errors.0 }}
         </div>
         {% endif %}
@@ -284,7 +284,7 @@
             />
             <div id="telefono-feedback">
               {% if form.telefono.errors %}
-              <div class="invalid-feedback ms-3 d-block">
+              <div class="invalid-feedback ms-3 d-block" data-server-error="true">
                 {{ form.telefono.errors.0 }}
               </div>
               {% endif %}
@@ -311,7 +311,7 @@
             />
             <div id="email-feedback">
               {% if form.email.errors %}
-              <div class="invalid-feedback ms-3 d-block">
+              <div class="invalid-feedback ms-3 d-block" data-server-error="true">
                 {{ form.email.errors.0 }}
               </div>
               {% endif %}
@@ -330,8 +330,8 @@
         data-aos="fade-up"
         data-aos-delay="400"
         x-data="{
-          password: '{{ form.password.value|default:'' }}',
-          confirmPassword: '{{ form.confirmar_password.value|default:'' }}',
+          password: '',
+          confirmPassword: '',
           showPass1: false,
           showPass2: false,
           showRequirements: false,
@@ -394,8 +394,9 @@
             @focus="showRequirements = true"
             class="form-control rounded-pill py-3 px-4 pe-5 {% if form.password.errors %}is-invalid{% endif %}"
             placeholder="••••••••"
+            autocomplete="new-password"
             required
-            minlength="6"
+            minlength="8"
           />
           <i
             class="bi position-absolute top-50 end-0 translate-middle-y me-4 text-secondary"
@@ -406,7 +407,7 @@
           ></i>
         </div>
         {% if form.password.errors %}
-        <div class="invalid-feedback ms-3 d-block">
+        <div class="invalid-feedback ms-3 d-block" data-server-error="true">
           {{ form.password.errors.0 }}
         </div>
         {% endif %}
@@ -473,9 +474,11 @@
               name="confirmar_password"
               x-model="confirmPassword"
               class="form-control rounded-pill py-3 px-4 pe-5 {% if form.confirmar_password.errors %}is-invalid{% endif %}"
+              :class="{ 'is-invalid': confirmPassword.length > 0 && !passwordsMatch }"
               placeholder="••••••••"
+              autocomplete="new-password"
               required
-              minlength="6"
+              minlength="8"
             />
             <i
               class="bi position-absolute top-50 end-0 translate-middle-y me-4 text-secondary"
@@ -484,9 +487,23 @@
               style="cursor: pointer; z-index: 5"
               title="Mostrar/ocultar contraseña"
             ></i>
-          
+          </div>
+          <div
+            class="text-danger small ms-3 mt-1"
+            x-show="confirmPassword.length > 0 && !passwordsMatch"
+            style="display: none;"
+          >
+            <i class="bi bi-exclamation-circle me-1"></i>Las contraseñas no coinciden.
+          </div>
+          <div
+            class="text-success small ms-3 mt-1"
+            x-show="confirmPassword.length > 0 && passwordsMatch && hasLength"
+            style="display: none;"
+          >
+            <i class="bi bi-check-circle-fill me-1"></i>Las contraseñas coinciden.
+          </div>
           {% if form.confirmar_password.errors %}
-          <div class="invalid-feedback ms-3 d-block">
+          <div class="invalid-feedback ms-3 d-block" data-server-error="true">
             {{ form.confirmar_password.errors.0 }}
           </div>
           {% endif %}
@@ -558,6 +575,6 @@
 
 <!-- Scripts de Geografía y Validación con Protección de Doble Clic -->
 <script src="{% static 'js/auth/paises_ciudades.js' %}"></script>
-<script src="{% static 'js/auth/realtime_validation.js' %}"></script>
+<script src="{% static 'js/auth/realtime_validation.js' %}?v=2"></script>
 
 {% block mascota %}{% endblock %} {% endblock %}
