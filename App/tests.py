@@ -2889,10 +2889,387 @@ class RegistrosDuplicadosTests(TestCase):
         self.assertEqual(Calificacion.objects.filter(reserva=r1, tipo='experiencia').count(), 1)
 
 
+class BusquedaYFiltrosTests(TestCase):
+    """Pruebas integrales de búsqueda textual y filtros GET en catálogo público, admin y turista."""
 
+    def setUp(self):
+        from datetime import time
+        from App.models import (
+            Actividades,
+            Calificacion,
+            PaqueteActividad,
+            PaquetePromocion,
+            Promocion,
+        )
 
+        self.hoy = date.today()
+        self.admin = Usuario.objects.create_user(
+            username='admin_filtros',
+            email='admin_filtros@monagua.com',
+            password='Password123#',
+            rol=Usuario.Roles.ADMIN,
+            is_staff=True,
+            is_superuser=True,
+            is_active=True,
+            numero_documento='90001001',
+        )
+        self.turista = Usuario.objects.create_user(
+            username='turista_filtros',
+            email='turista_filtros@monagua.com',
+            password='Password123#',
+            first_name='Carlos',
+            last_name='Perez',
+            rol=Usuario.Roles.CLIENTE,
+            is_active=True,
+            numero_documento='20025555',
+            telefono='3101112233',
+        )
+        self.guia_activa = Usuario.objects.create_user(
+            username='guia_ana',
+            email='ana_guia@monagua.com',
+            password='Password123#',
+            first_name='Ana',
+            last_name='Guia',
+            rol=Usuario.Roles.GUIA,
+            is_active=True,
+            numero_documento='30035555',
+            numero_tarjeta_profesional='TP-123',
+        )
+        self.guia_inactiva = Usuario.objects.create_user(
+            username='guia_luis',
+            email='luis_guia@monagua.com',
+            password='Password123#',
+            first_name='Luis',
+            last_name='Inactivo',
+            rol=Usuario.Roles.GUIA,
+            is_active=False,
+            numero_documento='30045555',
+        )
 
+        self.cat_aventura = Categoria.objects.create(nombre='Aventura Filtro', descripcion='d', estado=True)
+        self.cat_relax = Categoria.objects.create(nombre='Relax Filtro', descripcion='d', estado=True)
 
+        self.paq_ninos = Paquete.objects.create(
+            nombre='Tour Cascada Verde',
+            descripcion='desc',
+            categoria=self.cat_aventura,
+            dias_duracion=1,
+            noches_duracion=0,
+            punto_encuentro='Parque Central',
+            hora_encuentro=time(8, 0),
+            estado=True,
+        )
+        self.paq_mixto = Paquete.objects.create(
+            nombre='Escalada Extrema',
+            descripcion='desc',
+            categoria=self.cat_aventura,
+            dias_duracion=1,
+            noches_duracion=0,
+            punto_encuentro='Cerro Alto',
+            hora_encuentro=time(7, 0),
+            estado=True,
+        )
+        self.paq_sin_act = Paquete.objects.create(
+            nombre='Caminata Libre',
+            descripcion='desc',
+            categoria=self.cat_relax,
+            dias_duracion=1,
+            noches_duracion=0,
+            punto_encuentro='Plaza Mayor',
+            hora_encuentro=time(9, 0),
+            estado=True,
+        )
+        self.paq_inactivo = Paquete.objects.create(
+            nombre='Tour Oculto',
+            descripcion='desc',
+            categoria=self.cat_relax,
+            dias_duracion=1,
+            noches_duracion=0,
+            punto_encuentro='Plaza Mayor',
+            hora_encuentro=time(9, 0),
+            estado=False,
+        )
 
+        self.act_si = Actividades.objects.create(nombre='Avistamiento', descripcion='d', apto_menores=True, estado=True)
+        self.act_no = Actividades.objects.create(nombre='Rappel Extremo', descripcion='d', apto_menores=False, estado=True)
+        PaqueteActividad.objects.create(paquete=self.paq_ninos, actividad=self.act_si)
+        PaqueteActividad.objects.create(paquete=self.paq_mixto, actividad=self.act_si)
+        PaqueteActividad.objects.create(paquete=self.paq_mixto, actividad=self.act_no)
 
+        self.temp_actual = Temporada.objects.create(
+            nombre='Temporada Vigente',
+            fecha_inicio=self.hoy - timedelta(days=5),
+            fecha_fin=self.hoy + timedelta(days=20),
+            estado=True,
+        )
+        self.temp_futura = Temporada.objects.create(
+            nombre='Temporada Futura',
+            fecha_inicio=self.hoy + timedelta(days=30),
+            fecha_fin=self.hoy + timedelta(days=60),
+            estado=True,
+        )
+
+        Tarifa.objects.create(
+            paquete=self.paq_ninos,
+            temporada=self.temp_actual,
+            precio_adulto=Decimal('100000'),
+            precio_menor=Decimal('60000'),
+            estado=True,
+        )
+        Tarifa.objects.create(
+            paquete=self.paq_mixto,
+            temporada=self.temp_actual,
+            precio_adulto=Decimal('200000'),
+            precio_menor=Decimal('0'),
+            estado=True,
+        )
+        Tarifa.objects.create(
+            paquete=self.paq_sin_act,
+            temporada=self.temp_futura,
+            precio_adulto=Decimal('50000'),
+            precio_menor=Decimal('30000'),
+            estado=True,
+        )
+
+        # Escalada Extrema: $200.000 con 60% de descuento => precio_final $80.000
+        self.promo_activa = Promocion.objects.create(
+            nombre='Promo Mitad',
+            descripcion='Descuento especial',
+            porcentaje_descuento=60,
+            fecha_inicio=self.hoy - timedelta(days=2),
+            fecha_fin=self.hoy + timedelta(days=5),
+            codigo_promocion='PM60',
+            activa=True,
+        )
+        PaquetePromocion.objects.create(
+            paquete=self.paq_mixto,
+            promocion=self.promo_activa,
+            valor_adulto_condescuento=Decimal('80000'),
+            valor_menor_condescuento=Decimal('0'),
+        )
+        self.promo_inactiva = Promocion.objects.create(
+            nombre='Promo Antigua',
+            descripcion='Pasada',
+            porcentaje_descuento=10,
+            fecha_inicio=self.hoy - timedelta(days=30),
+            fecha_fin=self.hoy - timedelta(days=10),
+            codigo_promocion='PA10',
+            activa=False,
+        )
+
+        self.res_pendiente = Reserva.objects.create(
+            usuario=self.turista,
+            paquete=self.paq_ninos,
+            fecha_inicio=self.hoy + timedelta(days=5),
+            numero_adultos=2,
+            numero_menores=0,
+            estado_reserva='pendiente',
+        )
+        self.res_confirmada = Reserva.objects.create(
+            usuario=self.turista,
+            paquete=self.paq_mixto,
+            fecha_inicio=self.hoy + timedelta(days=10),
+            numero_adultos=1,
+            numero_menores=0,
+            estado_reserva='pendiente',
+        )
+        Pago.objects.create(
+            reserva=self.res_confirmada,
+            referencia='REF-FILTRO-OK',
+            banco_origen='Bancolombia',
+            monto=self.res_confirmada.monto_total,
+            metodo_pago='transferencia',
+            estado_transaccion='aprobado',
+        )
+        self.res_confirmada.estado_reserva = 'confirmada'
+        self.res_confirmada.save()
+
+        self.res_cancelada = Reserva.objects.create(
+            usuario=self.turista,
+            paquete=self.paq_sin_act,
+            fecha_inicio=self.hoy + timedelta(days=15),
+            numero_adultos=1,
+            numero_menores=0,
+            estado_reserva='cancelada',
+            estado_cancelacion='aprobada',
+            motivo_cancelacion='Cambio de itinerario',
+        )
+        Pago.objects.create(
+            reserva=self.res_pendiente,
+            referencia='REF-FILTRO-PEN',
+            banco_origen='Nequi',
+            monto=self.res_pendiente.monto_total,
+            metodo_pago='transferencia',
+            estado_transaccion='pendiente',
+        )
+        Pago.objects.create(
+            reserva=self.res_cancelada,
+            referencia='REF-FILTRO-REC',
+            banco_origen='Daviplata',
+            monto=self.res_cancelada.monto_total or Decimal('50000'),
+            metodo_pago='transferencia',
+            estado_transaccion='rechazado',
+            nota_admin='Imagen borrosa',
+        )
+        Reembolso.objects.create(
+            reserva=self.res_cancelada,
+            usuario=self.turista,
+            monto_reembolsado=Decimal('50000'),
+            estado='pendiente',
+        )
+        Calificacion.objects.create(
+            reserva=self.res_pendiente,
+            tipo='experiencia',
+            titulo='Genial',
+            comentario='Muy bueno',
+            puntaje_estrellas=5,
+            visible=True,
+        )
+        Calificacion.objects.create(
+            reserva=self.res_confirmada,
+            tipo='queja',
+            titulo='Demora',
+            comentario='Regular',
+            puntaje_estrellas=2,
+            visible=False,
+        )
+        Notificacion.objects.create(
+            usuario=self.turista,
+            tipo='Reserva',
+            mensaje='Aviso prioridad alta',
+            leido=False,
+            prioridad='alta',
+        )
+        Notificacion.objects.create(
+            usuario=self.turista,
+            tipo='Reserva',
+            mensaje='Aviso ya leido',
+            leido=True,
+            prioridad='normal',
+        )
+
+    def test_tours_publicos_busqueda_precio_con_promocion_y_apto_menores(self):
+        # Búsqueda por texto parcial y sin coincidencias
+        r_q = self.client.get(reverse('tours'), {'q': 'Cascada'})
+        self.assertEqual([t.id for t in r_q.context['tours']], [self.paq_ninos.id])
+
+        r_empty = self.client.get(reverse('tours'), {'q': 'Inexistente'})
+        self.assertEqual(list(r_empty.context['tours']), [])
+
+        # precio_max=120000 incluye precio final con promoción ($80.000) y tarifa futura ($50.000)
+        r_precio = self.client.get(reverse('tours'), {'precio_max': '120000'})
+        ids_precio = {t.id for t in r_precio.context['tours']}
+        self.assertEqual(ids_precio, {self.paq_ninos.id, self.paq_mixto.id, self.paq_sin_act.id})
+
+        # precio_max=90000 excluye Tour Cascada Verde ($100.000) pero mantiene Escalada Extrema ($80.000 final)
+        r_precio_bajo = self.client.get(reverse('tours'), {'precio_max': '90000'})
+        ids_precio_bajo = {t.id for t in r_precio_bajo.context['tours']}
+        self.assertEqual(ids_precio_bajo, {self.paq_mixto.id, self.paq_sin_act.id})
+
+        # Entrada inválida no rompe
+        r_precio_inv = self.client.get(reverse('tours'), {'precio_max': 'abc'})
+        self.assertEqual(r_precio_inv.status_code, 200)
+        self.assertEqual(len(r_precio_inv.context['tours']), 3)
+
+        # apto_menores separa limpiamente aptos (incluye sin restricción) y no aptos (incluye mixtos)
+        r_si = self.client.get(reverse('tours'), {'apto_menores': 'si'})
+        self.assertEqual({t.id for t in r_si.context['tours']}, {self.paq_ninos.id, self.paq_sin_act.id})
+
+        r_no = self.client.get(reverse('tours'), {'apto_menores': 'no'})
+        self.assertEqual({t.id for t in r_no.context['tours']}, {self.paq_mixto.id})
+
+        # Categoría válida e inexistente
+        r_cat = self.client.get(reverse('tours'), {'categoria': str(self.cat_aventura.id)})
+        self.assertEqual({t.id for t in r_cat.context['tours']}, {self.paq_ninos.id, self.paq_mixto.id})
+
+    def test_reembolsos_usuarios_y_guias_buscan_nombre_completo_y_hash_id(self):
+        self.client.force_login(self.admin)
+
+        # Reembolsos: #id, id y "Nombre Apellido"
+        for query in [f'#{self.res_cancelada.id}', f'# {self.res_cancelada.id}', str(self.res_cancelada.id), 'Carlos Perez']:
+            res = self.client.get(reverse('listar_reembolsos_admin'), {'q': query})
+            self.assertEqual(res.status_code, 200)
+            self.assertEqual(len(res.context['reembolsos']), 1, f'Fallo búsqueda reembolsos con q={query!r}')
+
+        res_no = self.client.get(reverse('listar_reembolsos_admin'), {'q': 'Carlos Inexistente'})
+        self.assertEqual(len(res_no.context['reembolsos']), 0)
+
+        # Usuarios: input q visible + búsqueda por nombre completo + filtro
+        r_usr = self.client.get(reverse('gestion_usuarios'), {'q': 'Carlos Perez', 'filtro': 'CLIENTE'})
+        self.assertEqual(r_usr.status_code, 200)
+        self.assertContains(r_usr, 'name="q"')
+        self.assertEqual([u.id for u in r_usr.context['usuarios']], [self.turista.id])
+
+        # Guías: input q visible + nombre completo + tarjeta profesional + estado
+        r_guia = self.client.get(reverse('gestion_guias'), {'q': 'Ana Guia', 'estado': 'con_tarjeta'})
+        self.assertEqual(r_guia.status_code, 200)
+        self.assertContains(r_guia, 'name="q"')
+        self.assertEqual([g.id for g in r_guia.context['guias']], [self.guia_activa.id])
+
+        r_guia_inact = self.client.get(reverse('gestion_guias'), {'estado': 'inactivos'})
+        self.assertEqual([g.id for g in r_guia_inact.context['guias']], [self.guia_inactiva.id])
+
+    def test_temporadas_y_promociones_filtran_por_solapamiento_y_exponen_campos(self):
+        self.client.force_login(self.admin)
+
+        # Rango que empieza después del inicio de temp_actual pero dentro de su vigencia
+        r_temp = self.client.get(reverse('listar_temporadas'), {
+            'fecha_inicio': self.hoy.isoformat(),
+            'fecha_fin': (self.hoy + timedelta(days=25)).isoformat(),
+        })
+        self.assertEqual([t.id for t in r_temp.context['temporadas']], [self.temp_actual.id])
+
+        # Rango invertido (Desde > Hasta) retorna vacío sin fallar
+        r_temp_inv = self.client.get(reverse('listar_temporadas'), {
+            'fecha_inicio': (self.hoy + timedelta(days=10)).isoformat(),
+            'fecha_fin': self.hoy.isoformat(),
+        })
+        self.assertEqual(list(r_temp_inv.context['temporadas']), [])
+
+        # Promociones: solapamiento + q por código + UI expone q, fecha_inicio y fecha_fin
+        r_promo = self.client.get(reverse('gestion_promociones'), {
+            'q': 'PM60',
+            'estado': 'activas',
+            'fecha_inicio': self.hoy.isoformat(),
+            'fecha_fin': (self.hoy + timedelta(days=10)).isoformat(),
+        })
+        self.assertEqual(r_promo.status_code, 200)
+        self.assertContains(r_promo, 'name="q"')
+        self.assertContains(r_promo, 'name="fecha_inicio"')
+        self.assertContains(r_promo, 'name="fecha_fin"')
+        self.assertEqual([p.id for p in r_promo.context['promociones']], [self.promo_activa.id])
+
+    def test_filtros_admin_y_turista_paquetes_reservas_calificaciones_notificaciones(self):
+        self.client.force_login(self.admin)
+
+        r_paq = self.client.get(reverse('listar_paquetes'), {'estado': 'inactivos', 'categoria': str(self.cat_relax.id)})
+        self.assertEqual([p.id for p in r_paq.context['paquetes']], [self.paq_inactivo.id])
+
+        r_act = self.client.get(reverse('listar_actividades'), {'apto_menores': 'no'})
+        self.assertEqual([a.id for a in r_act.context['actividades']], [self.act_no.id])
+
+        r_tar = self.client.get(reverse('listar_tarifas'), {'paquete': str(self.paq_ninos.id)})
+        self.assertEqual(len(r_tar.context['tarifas']), 1)
+
+        r_res_def = self.client.get(reverse('gestion_reservas'))
+        self.assertEqual({r.id for r in r_res_def.context['reservas']}, {self.res_pendiente.id, self.res_confirmada.id})
+        r_res_all = self.client.get(reverse('gestion_reservas'), {'estado': 'todas'})
+        self.assertEqual(len(r_res_all.context['reservas']), 3)
+
+        r_comp_rec = self.client.get(reverse('admin_comprobantes'), {'estado': 'rechazado'})
+        self.assertRedirects(r_comp_rec, reverse('admin_pagos_rechazados'))
+
+        r_cal = self.client.get(reverse('listar_calificaciones'), {'tipo': 'queja', 'valoracion': '2'})
+        self.assertEqual(len(r_cal.context['calificaciones']), 1)
+
+        # Turista
+        self.client.force_login(self.turista)
+        r_mis_res = self.client.get(reverse('mis_reservas_usuario'), {'estado': 'confirmada'})
+        self.assertEqual([r.id for r in r_mis_res.context['reservas']], [self.res_confirmada.id])
+
+        r_mis_comp = self.client.get(reverse('mis_comprobantes'), {'estado': 'rechazado'})
+        self.assertEqual(len(r_mis_comp.context['comprobantes']), 1)
+
+        r_notif = self.client.get(reverse('listar_notificaciones'), {'filtro': 'alta'})
+        self.assertEqual([n.mensaje for n in r_notif.context['notificaciones']], ['Aviso prioridad alta'])
 

@@ -1068,3 +1068,81 @@ def validar_unicidad_usuario(
         return f"La tarjeta profesional '{tarjeta_limpia}' ya se encuentra registrada por otro guía."
 
     return None
+
+
+def filtrar_por_busqueda_palabras(queryset, query, campos, campos_id=None):
+    """
+    Filtra un queryset por términos de búsqueda divididos por espacios (AND entre palabras,
+    OR entre campos) permitiendo encontrar nombres compuestos ("Nombre Apellido") e IDs con
+    prefijo '#' (por ejemplo '#15').
+    """
+    import re
+    from django.db.models import Q
+
+    texto = (query or '').strip()
+    if not texto:
+        return queryset
+
+    # Normalizar prefijos tipo "# 15" -> "#15"
+    texto = re.sub(r'#\s+(\d+)', r'#\1', texto)
+    terminos = [t for t in texto.split() if t]
+    campos_id = campos_id or []
+
+    for termino in terminos:
+        condicion = Q()
+        es_id_con_hash = termino.startswith('#') and termino[1:].isdigit()
+        termino_limpio = termino[1:] if es_id_con_hash else termino
+
+        if not es_id_con_hash:
+            for campo in campos:
+                condicion |= Q(**{f'{campo}__icontains': termino_limpio})
+
+        if campos_id and termino_limpio.isdigit():
+            for campo_id in campos_id:
+                condicion |= Q(**{f'{campo_id}__icontains': termino_limpio})
+
+        queryset = queryset.filter(condicion)
+
+    return queryset
+
+
+def filtrar_solapamiento_fechas(
+    queryset,
+    fecha_inicio_str='',
+    fecha_fin_str='',
+    campo_inicio='fecha_inicio',
+    campo_fin='fecha_fin',
+):
+    """
+    Filtra registros cuyo rango [campo_inicio, campo_fin] se solape con el rango
+    [fecha_inicio_str, fecha_fin_str] consultado en formato YYYY-MM-DD.
+    """
+    from datetime import datetime
+
+    f_ini = None
+    f_fin = None
+
+    ini_str = (fecha_inicio_str or '').strip()
+    fin_str = (fecha_fin_str or '').strip()
+
+    if ini_str:
+        try:
+            f_ini = datetime.strptime(ini_str, '%Y-%m-%d').date()
+        except ValueError:
+            f_ini = None
+
+    if fin_str:
+        try:
+            f_fin = datetime.strptime(fin_str, '%Y-%m-%d').date()
+        except ValueError:
+            f_fin = None
+
+    if f_ini and f_fin and f_ini > f_fin:
+        return queryset.none()
+
+    if f_ini:
+        queryset = queryset.filter(**{f'{campo_fin}__gte': f_ini})
+    if f_fin:
+        queryset = queryset.filter(**{f'{campo_inicio}__lte': f_fin})
+
+    return queryset

@@ -3,7 +3,11 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib import messages
 from App.models import Usuario
-from App.utils import crear_notificacion_sistema, validar_unicidad_usuario
+from App.utils import (
+    crear_notificacion_sistema,
+    filtrar_por_busqueda_palabras,
+    validar_unicidad_usuario,
+)
 from App.validators import validar_archivo_subido, validar_foto_perfil
 
 
@@ -39,14 +43,18 @@ def gestion_guias_view(request):
         guias = guias.filter(numero_tarjeta_profesional__isnull=False).exclude(numero_tarjeta_profesional='')
 
     if query:
-        guias = guias.filter(
-            Q(username__icontains=query) |
-            Q(first_name__icontains=query) |
-            Q(last_name__icontains=query) |
-            Q(email__icontains=query) |
-            Q(numero_documento__icontains=query) |
-            Q(numero_tarjeta_profesional__icontains=query) |
-            Q(telefono__icontains=query)
+        guias = filtrar_por_busqueda_palabras(
+            guias,
+            query,
+            campos=[
+                'username',
+                'first_name',
+                'last_name',
+                'email',
+                'numero_documento',
+                'numero_tarjeta_profesional',
+                'telefono',
+            ],
         )
 
     contexto = {
@@ -56,6 +64,7 @@ def gestion_guias_view(request):
         'guias_inactivos': guias_inactivos,
         'guias_con_tarjeta': guias_con_tarjeta,
         'estado_seleccionado': estado,
+        'q': query,
     }
     return render(request, 'admin/guias/gestion_guias.html', contexto)
 

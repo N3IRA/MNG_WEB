@@ -5,7 +5,7 @@ from django.shortcuts import redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from App.models import Temporada, Tarifa
-from App.utils import crear_notificacion_sistema
+from App.utils import crear_notificacion_sistema, filtrar_solapamiento_fechas
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import ListView, CreateView, UpdateView, DeleteView
 from django.urls import reverse_lazy
@@ -31,22 +31,7 @@ class TemporadaListView(StaffRequiredMixin, ListView):
         queryset = Temporada.objects.all()
         fecha_inicio = self.request.GET.get("fecha_inicio", "").strip()
         fecha_fin = self.request.GET.get("fecha_fin", "").strip()
-
-      
-        if fecha_inicio:
-            try:
-                f_inicio = datetime.strptime(fecha_inicio, '%Y-%m-%d').date()
-                queryset = queryset.filter(fecha_inicio__gte=f_inicio)
-            except ValueError:
-                pass
-
-        if fecha_fin:
-            try:
-                f_fin = datetime.strptime(fecha_fin, '%Y-%m-%d').date()
-                queryset = queryset.filter(fecha_fin__lte=f_fin)
-            except ValueError:
-                pass
-
+        queryset = filtrar_solapamiento_fechas(queryset, fecha_inicio, fecha_fin)
         return queryset.order_by('-id')
 
     def get_context_data(self, **kwargs):

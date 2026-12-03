@@ -37,31 +37,25 @@ def tours(request):
     if busqueda and len(busqueda) <= 100:
         lista_tours = lista_tours.filter(nombre__icontains=busqueda)
 
-    # 2. Filtro de precio máximo permitido (solo tarifas activas y vigentes)
+    # 2. Filtro de precio máximo permitido (se evalúa luego contra precio_final con promoción vigente)
     precio_max = request.GET.get('precio_max', '').strip()
+    precio_decimal = None
     if precio_max:
         try:
-            precio_decimal = Decimal(precio_max)
-            if precio_decimal >= 0:
-                lista_tours = lista_tours.filter(
-                    tarifas__estado=True,
-                    tarifas__temporada__estado=True,
-                    tarifas__temporada__fecha_inicio__lte=date.today(),
-                    tarifas__temporada__fecha_fin__gte=date.today(),
-                    tarifas__precio_adulto__lte=precio_decimal
-                ).distinct()
+            candidato = Decimal(precio_max)
+            if candidato >= 0:
+                precio_decimal = candidato
         except (InvalidOperation, TypeError):
             pass
 
-    # 3. Filtro según aptitud para menores de edad
-    # 'si'  -> paquetes donde TODAS las actividades son aptas para menores
-    # 'no'  -> paquetes donde ninguna actividad es apta para menores
-    # (todas las actividades son solo para adultos; no puede haber ni una sola)
+    # 3. Filtro según aptitud para menores de edad (consistente con Paquete.apto_para_menores)
+    # 'si'  -> paquetes aptos para menores (sin actividades marcadas como no aptas)
+    # 'no'  -> paquetes con al menos una actividad no apta para menores
     apto_menores = request.GET.get('apto_menores', '').strip().lower()
     if apto_menores == 'si':
         lista_tours = lista_tours.exclude(actividades__apto_menores=False).distinct()
     elif apto_menores == 'no':
-        lista_tours = lista_tours.exclude(actividades__apto_menores=True).distinct()
+        lista_tours = lista_tours.filter(actividades__apto_menores=False).distinct()
 
     # 4. Filtro por categoría del tour
     categoria_id = request.GET.get('categoria', '').strip()
@@ -73,7 +67,16 @@ def tours(request):
         except (ValueError, TypeError):
             pass
 
-    lista_tours = lista_tours.select_related('categoria').prefetch_related('actividades', 'tarifas__temporada', 'paquetepromocion_set__promocion')
+    lista_tours = lista_tours.select_related('categoria').prefetch_related(
+        'actividades', 'tarifas__temporada', 'paquetepromocion_set__promocion'
+    )
+
+    if precio_decimal is not None:
+        lista_tours = [
+            tour for tour in lista_tours
+            if Decimal('0') < Decimal(str(tour.precio_final or 0)) <= precio_decimal
+        ]
+
     lista_categorias = Categoria.objects.filter(estado=True)
 
     contexto = {

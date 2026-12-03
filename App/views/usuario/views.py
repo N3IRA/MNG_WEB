@@ -8,7 +8,12 @@ from django.db import IntegrityError
 from django.db.models import Q
 from django.utils import timezone
 from App.models import Usuario, Paquete, Reserva, Pago, Bitacora, PQRS, Calificacion
-from App.utils import crear_notificacion_sistema, registrar_bitacora, validar_unicidad_usuario
+from App.utils import (
+    crear_notificacion_sistema,
+    filtrar_por_busqueda_palabras,
+    registrar_bitacora,
+    validar_unicidad_usuario,
+)
 from App.forms.usuario.forms import PerfilTuristaForm, PerfilGuiaForm, CambiarClaveSeguraForm
 from App.validators import validar_archivo_subido, validar_foto_perfil
 
@@ -620,13 +625,17 @@ def gestion_usuarios_admin(request):
             usuarios_qs = usuarios_qs.filter(is_active=False)
 
     if query:
-        usuarios_qs = usuarios_qs.filter(
-            Q(username__icontains=query) |
-            Q(first_name__icontains=query) |
-            Q(last_name__icontains=query) |
-            Q(email__icontains=query) |
-            Q(numero_documento__icontains=query) |
-            Q(telefono__icontains=query)
+        usuarios_qs = filtrar_por_busqueda_palabras(
+            usuarios_qs,
+            query,
+            campos=[
+                'username',
+                'first_name',
+                'last_name',
+                'email',
+                'numero_documento',
+                'telefono',
+            ],
         )
 
     usuarios = list(usuarios_qs)
@@ -641,6 +650,7 @@ def gestion_usuarios_admin(request):
     contexto = {
         'usuarios': usuarios,
         'filtro_actual': filtro,
+        'q': query,
         'total_usuarios': total_usuarios,
         'total_admins': total_admins,
         'total_guias': total_guias,

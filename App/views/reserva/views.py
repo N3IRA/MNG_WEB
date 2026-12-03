@@ -32,6 +32,7 @@ from App.utils import (
     generar_factura_pdf_bytes,
     enviar_correo_confirmacion_con_factura,
     crear_notificacion_sistema,
+    filtrar_por_busqueda_palabras,
     StaffRequiredMixin,
     solo_turistas_requerido
 )
@@ -1360,13 +1361,17 @@ def listar_reembolsos_admin(request):
         reembolsos = reembolsos.filter(estado=estado_filtro)
 
     if busqueda:
-        reembolsos = reembolsos.filter(
-            Q(usuario__first_name__icontains=busqueda) |
-            Q(usuario__last_name__icontains=busqueda) |
-            Q(usuario__username__icontains=busqueda) |
-            Q(usuario__email__icontains=busqueda) |
-            Q(referencia_transferencia__icontains=busqueda) |
-            Q(reserva__id__icontains=busqueda)
+        reembolsos = filtrar_por_busqueda_palabras(
+            reembolsos,
+            busqueda,
+            campos=[
+                'usuario__first_name',
+                'usuario__last_name',
+                'usuario__username',
+                'usuario__email',
+                'referencia_transferencia',
+            ],
+            campos_id=['reserva__id'],
         )
 
     stats = Reembolso.objects.aggregate(

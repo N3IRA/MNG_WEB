@@ -110,27 +110,36 @@
         </div>
     </div>
 
-    <!-- Filtros (Estilo Reservas / Paquetes / Guías / Usuarios) -->
+    <!-- Filtros y Búsqueda (Nombre/Código, Estado y Rango de Vigencia) -->
     <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white">
         <div class="card-body p-3">
-            <form method="GET" class="d-flex justify-content-center align-items-center m-0">
-                <div class="input-group bg-light border rounded-pill p-1 shadow-sm flex-nowrap align-items-center" style="max-width: 440px; width: 100%;">
-                    <span class="input-group-text border-0 bg-transparent text-success ps-3 pe-2">
-                        <i class="bi bi-funnel-fill fs-5"></i>
-                    </span>
-                    <select name="estado" class="form-select border-0 bg-transparent text-dark fw-semibold shadow-none py-1" style="cursor: pointer; font-size: 0.9rem;" onchange="this.form.submit()">
-                        <option value="">Mostrar: Todas las Promociones</option>
-                        <option value="activas" {% if estado_filtro == "activas" %}selected{% endif %}>Solo Promociones Activas</option>
-                        <option value="inactivas" {% if estado_filtro == "inactivas" %}selected{% endif %}>Solo Promociones Inactivas</option>
-                    </select>
-                    <div class="d-flex align-items-center gap-1 ps-2 pe-1">
-                        <button type="submit" class="btn btn-success rounded-circle d-flex align-items-center justify-content-center p-0 shadow-sm" style="width: 34px; height: 34px;" title="Filtrar">
-                            <i class="bi bi-search fs-6"></i>
-                        </button>
-                        <a href="{% url 'gestion_promociones' %}" class="btn btn-outline-secondary rounded-circle d-flex align-items-center justify-content-center p-0" style="width: 34px; height: 34px;" title="Restaurar Vista Base">
-                            <i class="bi bi-arrow-clockwise fs-6"></i>
-                        </a>
+            <form method="GET" action="{% url 'gestion_promociones' %}" class="row g-2 align-items-center m-0">
+                <div class="col-12 col-md-4 col-lg-4">
+                    <div class="input-group">
+                        <span class="input-group-text bg-light border-end-0 text-success"><i class="bi bi-search"></i></span>
+                        <input type="text" name="q" class="form-control bg-light border-start-0 shadow-none" placeholder="Buscar por nombre o código..." value="{{ q|default:'' }}">
                     </div>
+                </div>
+                <div class="col-12 col-sm-6 col-md-3 col-lg-2">
+                    <select name="estado" class="form-select bg-light text-dark fw-semibold shadow-none" style="cursor: pointer;" onchange="this.form.submit()">
+                        <option value="">Todos los Estados</option>
+                        <option value="activas" {% if estado_filtro == "activas" %}selected{% endif %}>Solo Activas</option>
+                        <option value="inactivas" {% if estado_filtro == "inactivas" %}selected{% endif %}>Solo Inactivas</option>
+                    </select>
+                </div>
+                <div class="col-6 col-sm-3 col-md-2 col-lg-2">
+                    <input type="date" name="fecha_inicio" class="form-control bg-light shadow-none" title="Vigencia desde" value="{{ fecha_inicio|default:'' }}">
+                </div>
+                <div class="col-6 col-sm-3 col-md-2 col-lg-2">
+                    <input type="date" name="fecha_fin" class="form-control bg-light shadow-none" title="Vigencia hasta" value="{{ fecha_fin|default:'' }}">
+                </div>
+                <div class="col-12 col-md-1 col-lg-2 d-flex gap-2 justify-content-md-end">
+                    <button type="submit" class="btn btn-success rounded-pill px-3 fw-semibold flex-grow-1 flex-md-grow-0" title="Filtrar promociones">
+                        <i class="bi bi-funnel me-1"></i> Filtrar
+                    </button>
+                    <a href="{% url 'gestion_promociones' %}" class="btn btn-outline-secondary rounded-pill px-3" title="Restaurar Vista Base">
+                        <i class="bi bi-arrow-clockwise"></i>
+                    </a>
                 </div>
             </form>
         </div>
