@@ -110,15 +110,6 @@
               </button>
             </form>
           {% endif %}
-
-          <a
-            href="{% if user.es_admin %}{% url 'admin_perfil' %}{% elif user.es_guia %}{% url 'perfil_detalles' %}{% else %}{% url 'configuracion_usuario' %}{% endif %}"
-            class="btn btn-light border rounded-pill px-4 py-2 fw-semibold shadow-sm d-inline-flex align-items-center gap-2"
-            title="Configurar mis preferencias y alertas"
-          >
-            <i class="bi bi-gear-fill text-secondary"></i>
-            <span>Preferencias</span>
-          </a>
         </div>
       </div>
     </div>

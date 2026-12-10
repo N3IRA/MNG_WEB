@@ -741,19 +741,30 @@
 <script>
   function previewAvatar(input) {
     if (input.files && input.files[0]) {
-      const reader = new FileReader();
-      reader.onload = function (e) {
-        const preview = document.getElementById("avatar-preview-img");
-        if (preview) {
-          preview.src = e.target.result;
-        }
-      };
-      reader.readAsDataURL(input.files[0]);
-
-      // Activar automáticamente el modo de edición y botón de guardado
       if (typeof window.activarModoEdicionPerfil === "function") {
         window.activarModoEdicionPerfil();
       }
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const preview = document.getElementById("avatar-preview-img");
+        if (preview) preview.src = e.target.result;
+
+        const form = document.getElementById("form_perfil_principal");
+        const modalEl = document.getElementById("modalConfirmacionMonagua");
+        const btnConfirmar = document.getElementById("btnConfirmarAccionMonagua");
+        let confirmado = false;
+
+        if (btnConfirmar) {
+          btnConfirmar.addEventListener("click", () => { confirmado = true; }, { once: true });
+        }
+        if (modalEl) {
+          modalEl.addEventListener("hidden.bs.modal", () => {
+            if (!confirmado) window.location.reload();
+          }, { once: true });
+        }
+        if (form) form.requestSubmit();
+      };
+      reader.readAsDataURL(input.files[0]);
     }
   }
 
@@ -765,7 +776,6 @@
     const btnCancelar = document.getElementById("btn_cancelar_edicion");
     const badgeModo = document.getElementById("badge_modo_perfil");
     const avatarInput = document.getElementById("id_imagen_perfil");
-    const avatarLabel = document.getElementById("label_cambiar_avatar");
     const avatarImg = document.getElementById("avatar-preview-img");
     const avatarOriginalSrc = avatarImg ? avatarImg.src : "";
 
@@ -887,13 +897,6 @@
 
     // Exponer función globalmente para previewAvatar
     window.activarModoEdicionPerfil = activarModoEdicion;
-
-    // Si el usuario hace clic directamente en el label de avatar, activar también modo de edición
-    if (avatarLabel) {
-      avatarLabel.addEventListener("click", function () {
-        activarModoEdicion();
-      });
-    }
 
     if (btnCancelar) {
       btnCancelar.addEventListener("click", function (e) {

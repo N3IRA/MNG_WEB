@@ -427,23 +427,24 @@ class EliminarReservaAdminView(DeleteView):
 
 def normalizar_estados_cancelacion_usuario(usuario):
     """Corrige inconsistencias de estado para que la reserva y la cancelación siempre estén alineadas."""
-    # Caso 1: si el usuario solicitó cancelar SIN penalidad (flujo de auto-aprobación),
-    # la reserva debe quedar cancelada. Con penalidad > 0 la reserva se mantiene activa
-    # hasta que el administrador revise la solicitud.
+    # Caso 1: si el usuario solicitó cancelar SIN penalidad ni reembolso pendiente (flujo de auto-aprobación),
+    # la reserva debe quedar cancelada. Con penalidad > 0 o reembolso bancario > 0 se mantiene en revisión administrativa.
     Reserva.objects.filter(
         usuario=usuario,
         estado_cancelacion='pendiente',
-        penalidad__lte=0
+        penalidad__lte=0,
+        monto_reembolsable__lte=0
     ).exclude(
         estado_reserva='cancelada'
     ).update(estado_reserva='cancelada')
 
-    # Caso 2: si la reserva ya fue cancelada y la solicitud sigue pendiente, solo se aprueba automáticamente cuando no hay penalidad.
+    # Caso 2: si la reserva ya fue cancelada y la solicitud sigue pendiente, solo se aprueba automáticamente cuando no hay penalidad ni reembolso bancario por tramitar.
     Reserva.objects.filter(
         usuario=usuario,
         estado_reserva='cancelada',
         estado_cancelacion='pendiente',
-        penalidad__lte=0
+        penalidad__lte=0,
+        monto_reembolsable__lte=0
     ).update(estado_cancelacion='aprobada')
 
     # Caso 3: una solicitud ya aprobada no puede seguir activa en el flujo de reservas del usuario.
@@ -651,7 +652,7 @@ def cancelar_reserva_usuario(request, reserva_id=None, pk=None):
     reserva.penalidad = penalidad_calculada
     reserva.monto_reembolsable = reembolso_calculado
 
-    if penalidad_calculada <= 0:
+    if penalidad_calculada <= 0 and not reserva.fecha_inicio:
         reserva.estado_reserva = 'cancelada'
         reserva.estado_cancelacion = 'aprobada'
         reserva.save()

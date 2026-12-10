@@ -1880,8 +1880,8 @@ class CancelacionParcialReservaPagadaTests(TestCase):
     """
     Pruebas para reducción de personas (cancelación parcial) en reservas ya pagadas
     aplicando estrictamente los Términos y Condiciones oficiales de Monagua:
-    - Más de 15 días calendario: 90% devolución / 10% penalidad (Favorable)
-    - Entre 5 y 15 días calendario: 50% devolución / 50% penalidad (Parcial)
+    - Más de 10 días calendario: 100% devolución / 0% penalidad (Cancelación Gratuita)
+    - Entre 5 y 10 días calendario: 75% devolución / 25% penalidad (Favorable)
     - Entre 2 y 4 días calendario (48-96 h): 50% devolución / 50% penalidad (Parcial)
     - Menos de 2 días calendario (<48 h): 0% devolución / 100% penalidad (No-Show)
     - Modalidad crédito a favor vs reembolso parcial (que además registra Reembolso bancario)
@@ -1962,8 +1962,8 @@ class CancelacionParcialReservaPagadaTests(TestCase):
         )
         return reserva, pago
 
-    def test_reducir_6_a_4_mas_de_15_dias_aplica_90_reembolso_10_penalidad(self):
-        # 16 días calendario (> 15 días): 90% devolución / 10% penalidad según Términos
+    def test_reducir_6_a_4_mas_de_10_dias_aplica_100_reembolso_0_penalidad(self):
+        # 16 días calendario (> 10 días): 100% devolución / 0% penalidad según Términos
         reserva, pago = self._crear_reserva_pagada_6_personas(dias_adelante=16, referencia='PAG-CRED-01')
         self.assertEqual(self.paquete.cupos_ocupados_fecha(reserva.fecha_inicio), 6)
 
@@ -1991,16 +1991,16 @@ class CancelacionParcialReservaPagadaTests(TestCase):
         # Pago original intacto
         self.assertEqual(pago.monto, Decimal('600000.00'))
 
-        # Saldo a favor acreditado 90% (180.000) / penalidad 10% (20.000)
-        self.assertEqual(self.turista.saldo_favor, Decimal('180000.00'))
+        # Saldo a favor acreditado 100% (200.000) / penalidad 0% (0)
+        self.assertEqual(self.turista.saldo_favor, Decimal('200000.00'))
 
         # Nota de crédito vinculada al comprobante original
         nota = NotaCredito.objects.get(reserva=reserva)
         self.assertEqual(nota.pago_original_id, pago.id)
         self.assertEqual(nota.cupos_liberados, 2)
-        self.assertEqual(nota.porcentaje_penalidad, Decimal('10.00'))
-        self.assertEqual(nota.monto_penalidad, Decimal('20000.00'))
-        self.assertEqual(nota.monto_devuelto, Decimal('180000.00'))
+        self.assertEqual(nota.porcentaje_penalidad, Decimal('0.00'))
+        self.assertEqual(nota.monto_penalidad, Decimal('0.00'))
+        self.assertEqual(nota.monto_devuelto, Decimal('200000.00'))
         self.assertEqual(nota.modalidad, 'credito')
         self.assertEqual(nota.estado, 'procesada')
 
@@ -2010,9 +2010,9 @@ class CancelacionParcialReservaPagadaTests(TestCase):
         self.assertContains(res_nc, nota.codigo)
         self.assertContains(res_nc, pago.referencia)
 
-    def test_reducir_6_a_4_entre_5_y_15_dias_con_reembolso_crea_registro_reembolso_50(self):
-        # 12 días calendario (entre 5 y 15 días): 50% reembolso / 50% penalidad según Términos
-        reserva, pago = self._crear_reserva_pagada_6_personas(dias_adelante=12, referencia='PAG-REEM-01')
+    def test_reducir_6_a_4_entre_5_y_10_dias_con_reembolso_crea_registro_reembolso_75(self):
+        # 8 días calendario (entre 5 y 10 días): 75% reembolso / 25% penalidad según Términos
+        reserva, pago = self._crear_reserva_pagada_6_personas(dias_adelante=8, referencia='PAG-REEM-01')
 
         self.client.force_login(self.turista)
         res = self.client.post(
@@ -2034,15 +2034,15 @@ class CancelacionParcialReservaPagadaTests(TestCase):
         self.assertEqual(self.turista.saldo_favor, Decimal('0.00'))
         self.assertEqual(nota.modalidad, 'reembolso')
         self.assertEqual(nota.estado, 'pendiente_reembolso')
-        self.assertEqual(nota.porcentaje_penalidad, Decimal('50.00'))
-        self.assertEqual(nota.monto_penalidad, Decimal('100000.00'))
-        self.assertEqual(nota.monto_devuelto, Decimal('100000.00'))
+        self.assertEqual(nota.porcentaje_penalidad, Decimal('25.00'))
+        self.assertEqual(nota.monto_penalidad, Decimal('50000.00'))
+        self.assertEqual(nota.monto_devuelto, Decimal('150000.00'))
 
         # Además crea el Reembolso bancario pendiente visible en Mis Reembolsos y Admin
         self.assertEqual(reembolso.estado, 'pendiente')
         self.assertEqual(reembolso.monto_total_reserva, Decimal('200000.00'))
-        self.assertEqual(reembolso.penalidad_aplicada, Decimal('100000.00'))
-        self.assertEqual(reembolso.monto_reembolsado, Decimal('100000.00'))
+        self.assertEqual(reembolso.penalidad_aplicada, Decimal('50000.00'))
+        self.assertEqual(reembolso.monto_reembolsado, Decimal('150000.00'))
 
     def test_reducir_entre_2_y_4_dias_aplica_penalidad_50_y_menos_de_2_dias_sin_reembolso(self):
         # 2 días calendario (entre 2 y 4 días / 48 a 96 h): 50% penalidad / 50% devolución
@@ -2168,27 +2168,27 @@ class GestionReembolsosTests(TestCase):
         reserva, _ = self._crear_reserva_pagada(Decimal('600000.00'))
         self.client.force_login(self.admin)
 
-        # Cálculo 100% automático por política (>15 días = 10% penalidad / 90% reembolso)
+        # Cálculo 100% automático por política (>10 días = 0% penalidad / 100% reembolso)
         res = self.client.post(
             reverse('editar_cancelacion_admin', args=[reserva.id]),
             {
                 'estado_cancelacion': 'aprobada',
-                'nota_admin': 'Se aprueba cancelación con cálculo automático según políticas de Monagua.'
+                'nota_admin': 'Se aprueba cancelación gratuita con cálculo automático según políticas de Monagua.'
             }
         )
         self.assertRedirects(res, reverse('listar_cancelaciones'))
         reserva.refresh_from_db()
         self.assertEqual(reserva.estado_reserva, 'cancelada')
         self.assertEqual(reserva.estado_cancelacion, 'aprobada')
-        self.assertEqual(reserva.penalidad, Decimal('60000.00'))
+        self.assertEqual(reserva.penalidad, Decimal('0.00'))
 
         reembolso = Reembolso.objects.get(reserva=reserva)
         self.assertEqual(reembolso.estado, 'pendiente')
-        self.assertEqual(reembolso.monto_reembolsado, Decimal('540000.00'))
-        self.assertEqual(reembolso.penalidad_aplicada, Decimal('60000.00'))
+        self.assertEqual(reembolso.monto_reembolsado, Decimal('600000.00'))
+        self.assertEqual(reembolso.penalidad_aplicada, Decimal('0.00'))
 
-    def test_aprobar_cancelacion_automatica_tramo_parcial(self):
-        # 5 días antes del tour: tramo parcial automático (50% penalidad / 50% reembolso)
+    def test_aprobar_cancelacion_automatica_tramo_favorable(self):
+        # 5 días antes del tour: tramo favorable automático (25% penalidad / 75% reembolso)
         reserva, _ = self._crear_reserva_pagada(Decimal('400000.00'))
         reserva.fecha_inicio = date.today() + timedelta(days=5)
         reserva.penalidad = Decimal('0.00')
@@ -2200,13 +2200,13 @@ class GestionReembolsosTests(TestCase):
             reverse('editar_cancelacion_admin', args=[reserva.id]),
             {
                 'estado_cancelacion': 'aprobada',
-                'nota_admin': 'Aprobada con política automática de 5 a 15 días (50%).'
+                'nota_admin': 'Aprobada con política automática de 5 a 10 días (75%).'
             }
         )
         self.assertRedirects(res, reverse('listar_cancelaciones'))
         reembolso = Reembolso.objects.get(reserva=reserva)
-        self.assertEqual(reembolso.monto_reembolsado, Decimal('200000.00'))
-        self.assertEqual(reembolso.penalidad_aplicada, Decimal('200000.00'))
+        self.assertEqual(reembolso.monto_reembolsado, Decimal('300000.00'))
+        self.assertEqual(reembolso.penalidad_aplicada, Decimal('100000.00'))
 
     def test_registrar_comprobante_de_reembolso_completa_desembolso(self):
         reserva, _ = self._crear_reserva_pagada(Decimal('300000.00'))
@@ -2266,10 +2266,10 @@ class GestionReembolsosTests(TestCase):
         """Verifica todos los límites de días calendario definidos en /terminos-y-condiciones/."""
         reserva, _ = self._crear_reserva_pagada(Decimal('100000.00'))
         casos = [
-            (16, Decimal('90'), Decimal('10'), Decimal('90000.00'), Decimal('10000.00')),
-            (15, Decimal('50'), Decimal('50'), Decimal('50000.00'), Decimal('50000.00')),
-            (10, Decimal('50'), Decimal('50'), Decimal('50000.00'), Decimal('50000.00')),
-            (5, Decimal('50'), Decimal('50'), Decimal('50000.00'), Decimal('50000.00')),
+            (16, Decimal('100'), Decimal('0'), Decimal('100000.00'), Decimal('0.00')),
+            (11, Decimal('100'), Decimal('0'), Decimal('100000.00'), Decimal('0.00')),
+            (10, Decimal('75'), Decimal('25'), Decimal('75000.00'), Decimal('25000.00')),
+            (5, Decimal('75'), Decimal('25'), Decimal('75000.00'), Decimal('25000.00')),
             (4, Decimal('50'), Decimal('50'), Decimal('50000.00'), Decimal('50000.00')),
             (2, Decimal('50'), Decimal('50'), Decimal('50000.00'), Decimal('50000.00')),
             (1, Decimal('0'), Decimal('100'), Decimal('0.00'), Decimal('100000.00')),
@@ -2283,6 +2283,12 @@ class GestionReembolsosTests(TestCase):
             self.assertEqual(politica['porcentaje_penalidad'], pct_p, f"Fallo % penalidad en {dias} días")
             self.assertEqual(politica['reembolso'], monto_r, f"Fallo monto reembolso en {dias} días")
             self.assertEqual(politica['penalidad'], monto_p, f"Fallo monto penalidad en {dias} días")
+
+        res_term = self.client.get(reverse('terminos'))
+        self.assertEqual(res_term.status_code, 200)
+        self.assertContains(res_term, 'Cancelación Gratuita')
+        self.assertContains(res_term, '3 y 5 días hábiles')
+        self.assertContains(res_term, 'Nequi y Daviplata')
 
     def test_cancelacion_con_2_dias_calendario_permite_50_y_1_dia_bloquea_sin_corromper(self):
         # 2 días calendario -> permitido con 50% reembolso / 50% penalidad

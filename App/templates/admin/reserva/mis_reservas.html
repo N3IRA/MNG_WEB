@@ -279,10 +279,10 @@
                                                     <button type="button" class="btn-close btn-sm" onclick="document.getElementById('reducir-panel-{{ reserva.id }}').classList.add('d-none');" aria-label="Cerrar"></button>
                                                 </div>
 
-                                                <div class="alert {% if politica.tramo == 'favorable' %}alert-success{% elif politica.tramo == 'parcial_5_15' or politica.tramo == 'parcial_2_4' %}alert-warning{% else %}alert-danger{% endif %} rounded-3 py-2 px-3 small mb-3">
+                                                <div class="alert {% if politica.tramo == 'gratuita' or politica.tramo == 'favorable' %}alert-success{% elif politica.tramo == 'parcial' %}alert-warning{% else %}alert-danger{% endif %} rounded-3 py-2 px-3 small mb-3">
                                                     <i class="bi bi-info-circle-fill me-1"></i>
                                                     <strong>Términos y Condiciones aplicables ({{ politica.texto_anticipacion }}):</strong> {{ politica.descripcion }}
-                                                    <a href="{% url 'terminos' %}#cancelaciones" class="alert-link ms-1">Ver política completa</a>
+                                                    <a href="{% url 'terminos' %}#reembolsos" class="alert-link ms-1">Ver política completa</a>
                                                 </div>
 
                                                 <form method="POST" action="{% url 'reducir_personas_reserva_pagada' reserva.id %}">
@@ -310,8 +310,8 @@
                                                         <div class="form-check border rounded-3 p-2.5 ps-5 bg-light">
                                                             <input class="form-check-input" type="radio" name="modalidad" id="mod_reembolso_{{ reserva.id }}" value="reembolso">
                                                             <label class="form-check-label small" for="mod_reembolso_{{ reserva.id }}">
-                                                                <strong>Reembolso parcial al método de pago original</strong>
-                                                                <span class="d-block text-muted">Se emite nota de crédito y se tramita devolución parcial al medio de pago original.</span>
+                                                                <strong>Reembolso parcial por transferencia bancaria</strong>
+                                                                <span class="d-block text-muted">Se emite nota de crédito y se transfiere en 3 a 5 días hábiles con comprobante auditable en Mis Reembolsos.</span>
                                                             </label>
                                                         </div>
                                                     </div>
@@ -476,8 +476,8 @@
         </div>
     {% else %}
         <div class="card border-0 shadow-sm rounded-4 bg-white text-center py-5">
-            <div class="mb-3 text-muted">
-                <i class="bi bi-airplane display-3 opacity-50"></i>
+            <div class="mb-3 text-success">
+                <i class="bi bi-compass display-3 opacity-75"></i>
             </div>
             <h3 class="fw-bold text-dark">No hay aventuras {% if estado_filtro %}{{ estado_filtro }}s{% else %}reservadas{% endif %}</h3>
             <p class="text-muted">Explora experiencias increíbles y planifica tu próxima aventura en Mongua.</p>

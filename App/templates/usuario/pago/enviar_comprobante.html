@@ -193,11 +193,18 @@
                         </div>
 
                         <!-- ── D. Notas Adicionales ── -->
-                        <div class="mb-4">
+                        <div class="mb-3">
                             <label for="id_descripcion" class="form-label fw-bold text-dark small mb-1">
                                 <i class="bi bi-chat-left-text text-success me-1"></i>Notas o Detalles Adicionales <span class="text-muted fw-normal small">(Opcional)</span>
                             </label>
                             <textarea name="descripcion" cols="40" rows="2" class="form-control rounded-3" id="id_descripcion" placeholder="Indica observaciones adicionales, titular de la cuenta o detalles del depósito..." title="Notas adicionales para el equipo de revisión"></textarea>
+                        </div>
+
+                        <div class="p-3 mb-4 rounded-3 bg-light border small text-secondary d-flex align-items-start gap-2">
+                            <i class="bi bi-file-earmark-check text-success fs-6 mt-0.5"></i>
+                            <div>
+                                Al enviar tu soporte aceptas las <a href="{% url 'terminos' %}#reservas" target="_blank" class="text-success fw-semibold text-decoration-none">Políticas de Validación de Pagos y Reembolsos</a> de Monagua: tu reserva se confirma al aprobarse el 100% del pago (emitiendo factura oficial con QR), y cuentas con reembolso del 100% cancelando con más de 10 días de anticipación.
+                            </div>
                         </div>
 
                         <!-- ── E. Botones de Acción (Responsive) ── -->

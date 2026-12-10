@@ -101,11 +101,12 @@
             <h6 class="fw-bold mb-0 text-uppercase">Contenido</h6>
           </div>
           <nav class="nav flex-column nav-pills-custom gap-2">
-            <a class="nav-link px-3 py-2" href="#introduccion"><i class="bi bi-1-circle me-2"></i> Introducción</a>
+            <a class="nav-link px-3 py-2" href="#introduccion"><i class="bi bi-1-circle me-2"></i> Marco General</a>
             <a class="nav-link px-3 py-2" href="#reservas"><i class="bi bi-2-circle me-2"></i> Reservas y Pagos</a>
             <a class="nav-link px-3 py-2" href="#cancelaciones"><i class="bi bi-3-circle me-2"></i> Cancelaciones</a>
-            <a class="nav-link px-3 py-2" href="#responsabilidades"><i class="bi bi-4-circle me-2"></i> Responsabilidades</a>
-            <a class="nav-link px-3 py-2" href="#privacidad"><i class="bi bi-5-circle me-2"></i> Privacidad</a>
+            <a class="nav-link px-3 py-2" href="#reembolsos"><i class="bi bi-4-circle me-2"></i> Reembolsos y Saldo</a>
+            <a class="nav-link px-3 py-2" href="#responsabilidades"><i class="bi bi-5-circle me-2"></i> Operación y Seguridad</a>
+            <a class="nav-link px-3 py-2" href="#privacidad"><i class="bi bi-6-circle me-2"></i> Privacidad y PQRS</a>
           </nav>
         </div>
       </div>
@@ -120,125 +121,255 @@
              <img src="{% static 'img/Logo.webp' %}" alt="Monagua" class="img-fluid opacity-75">
           </div>
           <div>
-            <div class="fw-bold fs-5 text-dark">Monagua Agencia de Viajes</div>
-            <small class="text-muted"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Sogamoso, Boyacá — Colombia</small>
+            <div class="fw-bold fs-5 text-dark">Monagua Agencia de Viajes y Ecoturismo</div>
+            <small class="text-muted"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Mongua y Sogamoso, Boyacá — Colombia</small>
           </div>
         </div>
-        <span class="badge bg-light text-muted border px-3 py-2 rounded-pill"><i class="bi bi-calendar-check me-2"></i>Actualizado: 26 de marzo, 2026</span>
+        <span class="badge bg-light text-muted border px-3 py-2 rounded-pill"><i class="bi bi-calendar-check me-2"></i>Versión vigente: 2026</span>
       </div>
 
-      <!-- 1 -->
+      <!-- 1. INTRODUCCIÓN Y MARCO LEGAL -->
       <div id="introduccion" class="card section-card rounded-4 p-4 p-md-5 mb-4 shadow-sm">
         <h3 class="fw-bold mb-4 d-flex align-items-center gap-3 text-dark">
           <div class="icon-circle"><i class="bi bi-info-lg"></i></div>
-          1. Introducción
+          1. Identificación, Alcance y Marco Legal
         </h3>
-        <p class="text-secondary lh-lg mb-0 fs-6">Bienvenido a <strong>Monagua Agencia de Viajes y Turismo</strong>. Al utilizar nuestros servicios y plataforma web, usted acepta cumplir con los términos detallados a continuación. Estos términos regulan la relación contractual entre el cliente y nuestra agencia radicada en Sogamoso, Boyacá. Nos enorgullece ofrecer experiencias inolvidables respaldadas por un compromiso legal firme con nuestros viajeros.</p>
+        <p class="text-secondary lh-lg mb-3 fs-6">
+          Bienvenido a <strong>Monagua Agencia de Viajes y Ecoturismo</strong>. Al registrarse, cotizar o reservar una experiencia a través de nuestra plataforma digital, usted celebra un contrato de prestación e intermediación de servicios turísticos regulado por la legislación de la República de Colombia, en especial la <strong>Ley 300 de 1996</strong>, la <strong>Ley 2068 de 2020</strong> (Ley General de Turismo) y la <strong>Ley 1480 de 2011</strong> (Estatuto del Consumidor).
+        </p>
+        <p class="text-secondary lh-lg mb-0 fs-6">
+          Nuestras políticas han sido diseñadas bajo estándares internacionales de plataformas líderes de reservas turísticas, equilibrando la <strong>máxima flexibilidad y protección para el viajero</strong> con la sostenibilidad operativa de nuestros guías locales certificados (RNT), transportadores comunitarios y ecosistemas de alta montaña en <strong>Mongua, Boyacá</strong> (Páramo de Ocetá, Laguna Negra, Ciudad de Piedra y rutas patrimoniales Muiscas).
+        </p>
       </div>
 
-      <!-- 2 -->
+      <!-- 2. RESERVAS Y PAGOS EN MONAGUA -->
       <div id="reservas" class="card section-card rounded-4 p-4 p-md-5 mb-4 shadow-sm">
         <h3 class="fw-bold mb-4 d-flex align-items-center gap-3 text-dark">
           <div class="icon-circle"><i class="bi bi-credit-card-fill"></i></div>
-          2. Reservas y Pagos
+          2. Proceso de Reserva y Gestión de Pagos
         </h3>
         <div class="alert alert-success bg-opacity-10 border-0 rounded-3 mb-4 d-flex align-items-start gap-3">
-          <i class="bi bi-exclamation-circle-fill text-success fs-4 mt-1"></i>
-          <p class="mb-0 text-dark lh-base">Toda reserva se confirma únicamente después de recibir el pago completo del valor total. Monagua se reserva el derecho de ajustar precios ante cambios en tasas gubernamentales o costos de proveedores.</p>
+          <i class="bi bi-shield-check text-success fs-4 mt-1"></i>
+          <div class="text-dark lh-base small">
+            <strong>Garantía de Tarifa Fija y Pago Directo Verificado:</strong> En Monagua operamos sin sobrecostos de pasarelas externas ni cobros automáticos a tarjetas. El valor total cotizado al crear tu reserva queda congelado según la temporada y promociones activas, y tu cupo se confirma al 100% una vez nuestro equipo valida tu comprobante bancario.
+          </div>
         </div>
+
         <div class="row g-4 mt-1">
           <div class="col-md-6">
-            <div class="d-flex gap-3">
-              <i class="bi bi-wallet2 text-success fs-3"></i>
+            <div class="d-flex gap-3 h-100 p-3 rounded-3 bg-light border border-light-subtle">
+              <i class="bi bi-calendar2-range text-success fs-3 flex-shrink-0"></i>
               <div>
-                <h6 class="fw-bold">Métodos Aceptados</h6>
-                <p class="text-muted small mb-0 lh-base">Se reciben pagos vía PSE, transferencia bancaria directa o directamente en nuestros puntos físicos autorizados.</p>
+                <h6 class="fw-bold text-dark mb-1">Anticipación y Cupos</h6>
+                <p class="text-muted small mb-0 lh-base">
+                  Toda reserva debe registrarse con al menos <strong>48 horas (2 días calendario)</strong> de anticipación a la salida para gestionar pólizas médicas de montaña y asignación de guías. Cada reserva admite hasta 10 adultos y 10 menores (mínimo 1 adulto responsable).
+                </p>
               </div>
             </div>
           </div>
           <div class="col-md-6">
-            <div class="d-flex gap-3">
-              <i class="bi bi-check-circle text-success fs-3"></i>
+            <div class="d-flex gap-3 h-100 p-3 rounded-3 bg-light border border-light-subtle">
+              <i class="bi bi-wallet2 text-success fs-3 flex-shrink-0"></i>
               <div>
-                <h6 class="fw-bold">Confirmación de la Reserva</h6>
-                <p class="text-muted small mb-0 lh-base">La reserva queda confirmada únicamente cuando se registra el <strong>pago completo</strong> del valor total de la experiencia.</p>
+                <h6 class="fw-bold text-dark mb-1">Canales de Pago Oficiales</h6>
+                <p class="text-muted small mb-0 lh-base">
+                  Recibimos el pago del <strong>100% del valor reservado</strong> mediante <strong>transferencia bancaria directa</strong> (Bancolombia, Davivienda, Banco de Bogotá, BBVA, Lulo Bank, etc.), <strong>billeteras digitales</strong> (Nequi y Daviplata), corresponsales bancarios o enlace PSE autorizado.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="d-flex gap-3 h-100 p-3 rounded-3 bg-light border border-light-subtle">
+              <i class="bi bi-file-earmark-arrow-up text-success fs-3 flex-shrink-0"></i>
+              <div>
+                <h6 class="fw-bold text-dark mb-1">Carga y Auditoría del Comprobante</h6>
+                <p class="text-muted small mb-0 lh-base">
+                  Tras realizar la transferencia, el viajero debe subir su soporte digital legible (<strong>PNG, JPG, WebP o PDF</strong>, máx. 10 MB) con el <strong>Nº de Referencia o CUS</strong> en el módulo <em>Enviar Comprobante</em>. La reserva permanecerá <em>Pendiente de Pago</em> hasta su verificación bancaria.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="d-flex gap-3 h-100 p-3 rounded-3 bg-light border border-light-subtle">
+              <i class="bi bi-qr-code-scan text-success fs-3 flex-shrink-0"></i>
+              <div>
+                <h6 class="fw-bold text-dark mb-1">Confirmación, Factura QR y Subsanación</h6>
+                <p class="text-muted small mb-0 lh-base">
+                  Al aprobarse el pago, la reserva pasa a <strong>Confirmada</strong> y se emite automáticamente la <strong>Factura Oficial en PDF con Código QR</strong>. Si el soporte presenta inconsistencias (ilegible o referencia errónea), será marcado como <em>Rechazado</em> con observación detallada para que puedas corregirlo sin recargos.
+                </p>
               </div>
             </div>
           </div>
         </div>
+        <p class="text-muted small mt-3 mb-0">
+          <i class="bi bi-info-circle text-success me-1"></i><strong>Liberación automática de cupos:</strong> Las reservas en estado <em>Pendiente de Pago</em> que no registren un comprobante válido antes del cierre operativo (48 horas previas al tour) podrán ser canceladas automáticamente sin penalidad para liberar los cupos a otros viajeros.
+        </p>
       </div>
 
-      <!-- 3 -->
+      <!-- 3. POLÍTICAS DE CANCELACIÓN COMPETITIVAS -->
       <div id="cancelaciones" class="card section-card rounded-4 p-4 p-md-5 mb-4 shadow-sm">
         <h3 class="fw-bold mb-4 d-flex align-items-center gap-3 text-dark">
           <div class="icon-circle"><i class="bi bi-x-circle-fill"></i></div>
-          3. Políticas de Cancelación
+          3. Políticas de Cancelación y Modificación
         </h3>
-        <p class="text-secondary lh-lg mb-4">Para mantener la logística impecable con nuestros guías, hospedajes y transportadores, aplicamos estrictamente las siguientes condiciones de cancelación:</p>
+        <p class="text-secondary lh-lg mb-4">
+          Entendemos que los planes de viaje pueden cambiar. Por ello ofrecemos <strong>cancelación sin costo en reservas aún no pagadas</strong> y una escala progresiva competitiva para reservas con pago registrado, calculada según los <strong>días calendario de anticipación</strong> respecto a la fecha de inicio del tour:
+        </p>
         
         <div class="table-responsive rounded-3 border overflow-hidden">
           <table class="table table-hover table-borderless align-middle mb-0 text-center">
             <thead class="table-light border-bottom">
               <tr>
-                <th class="text-start py-3 px-4 text-uppercase small fw-bold text-muted">Antelación de cancelación</th>
-                <th class="py-3 text-uppercase small fw-bold text-muted">Reembolso aplicable</th>
-                <th class="py-3 text-uppercase small fw-bold text-muted">Estado</th>
+                <th class="text-start py-3 px-4 text-uppercase small fw-bold text-muted">Antelación a la fecha del tour</th>
+                <th class="py-3 text-uppercase small fw-bold text-muted">Reembolso al viajero</th>
+                <th class="py-3 text-uppercase small fw-bold text-muted">Penalidad operativa</th>
+                <th class="py-3 text-uppercase small fw-bold text-muted">Tramo</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td class="text-start py-3 px-4 fw-medium text-dark">Más de 15 días</td>
-                <td class="fw-bold text-dark">90% del valor pagado</td>
-                <td><span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-3 py-2 rounded-pill">Favorable</span></td>
+                <td class="text-start py-3 px-4 fw-medium text-dark">Reserva sin pago confirmado</td>
+                <td class="fw-bold text-success">Anulación libre ($0 cobro)</td>
+                <td class="text-muted small">0% ($0)</td>
+                <td><span class="badge bg-secondary bg-opacity-10 text-secondary border px-3 py-2 rounded-pill">Inmediata</span></td>
               </tr>
               <tr class="border-top border-light">
-                <td class="text-start py-3 px-4 fw-medium text-dark">Entre 5 y 15 días</td>
-                <td class="fw-bold text-warning">50% del valor pagado</td>
-                <td><span class="badge bg-warning bg-opacity-10 text-warning border border-warning-subtle px-3 py-2 rounded-pill">Parcial</span></td>
+                <td class="text-start py-3 px-4 fw-medium text-dark">Más de 10 días calendario</td>
+                <td class="fw-bold text-success">100% del valor pagado</td>
+                <td class="text-success fw-semibold small">0% (Sin penalidad)</td>
+                <td><span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-3 py-2 rounded-pill">Cancelación Gratuita</span></td>
+              </tr>
+              <tr class="border-top border-light">
+                <td class="text-start py-3 px-4 fw-medium text-dark">Entre 5 y 10 días calendario</td>
+                <td class="fw-bold text-success">75% del valor pagado</td>
+                <td class="text-muted small">25% (Gestión y reserva local)</td>
+                <td><span class="badge bg-success bg-opacity-10 text-success border border-success-subtle px-3 py-2 rounded-pill">Favorable</span></td>
               </tr>
               <tr class="border-top border-light">
                 <td class="text-start py-3 px-4 fw-medium text-dark">Entre 2 y 4 días (48 a 96 horas)</td>
                 <td class="fw-bold text-warning">50% del valor pagado</td>
-                <td><span class="badge bg-warning bg-opacity-10 text-warning border border-warning-subtle px-3 py-2 rounded-pill">Parcial</span></td>
+                <td class="text-muted small">50% (Pólizas, guías y logística)</td>
+                <td><span class="badge bg-warning bg-opacity-10 text-dark border border-warning-subtle px-3 py-2 rounded-pill">Parcial</span></td>
               </tr>
               <tr class="border-top border-light">
-                <td class="text-start py-3 px-4 fw-medium text-dark">Menos de 2 días (48 horas)</td>
-                <td class="fw-bold text-danger">Sin reembolso (No-Show)</td>
+                <td class="text-start py-3 px-4 fw-medium text-dark">Menos de 2 días (&lt; 48 horas) o No-Show</td>
+                <td class="fw-bold text-danger">0% — Sin reembolso</td>
+                <td class="text-danger fw-semibold small">100% (Operación ejecutada)</td>
                 <td><span class="badge bg-danger bg-opacity-10 text-danger border border-danger-subtle px-3 py-2 rounded-pill">Penalidad total</span></td>
               </tr>
             </tbody>
           </table>
         </div>
 
-        <div class="alert alert-light border rounded-3 mt-4 mb-0">
-          <h6 class="fw-bold text-dark mb-2">
-            <i class="bi bi-calculator text-success me-2"></i>¿Cómo se calcula?
-          </h6>
-          <p class="text-secondary small lh-base mb-2">
-            La política se calcula con los días calendario que faltan entre la fecha en que solicitas la cancelación y la fecha de inicio del tour. No se calcula con la fecha en que realizaste la reserva. El porcentaje de penalidad se aplica sobre el valor total de la reserva.
-          </p>
-          <p class="text-secondary small lh-base mb-0">
-            <strong>Ejemplo:</strong> si tu reserva cuesta COP $100.000 y cancelas cuando faltan 10 días, recibes COP $50.000 de reembolso y la penalidad es de COP $50.000. Si cancelas cuando faltan 16 días, recibes COP $90.000 y la penalidad es de COP $10.000. Si faltan menos de 2 días, no hay reembolso y la penalidad corresponde al 100% del valor de la reserva.
-          </p>
+        <div class="row g-3 mt-3">
+          <div class="col-md-6">
+            <div class="alert alert-light border rounded-3 h-100 mb-0">
+              <h6 class="fw-bold text-dark mb-2">
+                <i class="bi bi-calculator text-success me-2"></i>Regla de cálculo transparente
+              </h6>
+              <p class="text-secondary small lh-base mb-2">
+                El tramo se determina automáticamente contando los días calendario entre la fecha exacta en que envías tu solicitud en <em>Mis Reservas</em> y la fecha programada del tour (congelando ese porcentaje a tu favor aunque la revisión administrativa concluya después).
+              </p>
+              <p class="text-secondary small lh-base mb-0">
+                <strong>Ejemplo sobre COP $200.000:</strong> con 12 días recibes <strong>COP $200.000 (100%)</strong>; con 7 días recibes <strong>COP $150.000 (75%)</strong>; con 3 días recibes <strong>COP $100.000 (50%)</strong>; con menos de 48 horas aplica No-Show (0%).
+              </p>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="alert alert-light border rounded-3 h-100 mb-0">
+              <h6 class="fw-bold text-dark mb-2">
+                <i class="bi bi-cloud-lightning-rain text-success me-2"></i>Derecho de Retracto y Fuerza Mayor Ambiental
+              </h6>
+              <p class="text-secondary small lh-base mb-2">
+                <strong>Derecho de Retracto (Art. 47, Ley 1480/2011):</strong> En compras por medios electrónicos podrás ejercer el retracto dentro de los cinco (5) días hábiles siguientes al pago, siempre que el servicio turístico no vaya a prestarse dentro de esos mismos 5 días hábiles.
+              </p>
+              <p class="text-secondary small lh-base mb-0">
+                <strong>Cancelación por Monagua o Cierre del Páramo:</strong> Si la salida se suspende por alertas climáticas extremas, cierres ordenados por autoridades ambientales (Corpoboyacá / Alcaldía) o fuerza mayor operativa de la agencia, tendrás derecho a <strong>reprogramación sin recargo o reembolso del 100%</strong> sin penalidad.
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
-      <!-- 4 -->
+      <!-- 4. CONDICIONES DE REEMBOLSO, NOTAS DE CRÉDITO Y SALDO A FAVOR -->
+      <div id="reembolsos" class="card section-card rounded-4 p-4 p-md-5 mb-4 shadow-sm">
+        <h3 class="fw-bold mb-4 d-flex align-items-center gap-3 text-dark">
+          <div class="icon-circle"><i class="bi bi-cash-stack"></i></div>
+          4. Condiciones de Reembolso, Notas de Crédito y Saldo a Favor
+        </h3>
+        <p class="text-secondary lh-lg mb-4">
+          A diferencia de intermediarios tradicionales con trámites opacos, en Monagua garantizamos trazabilidad financiera completa y dos mecanismos flexibles de devolución según el tipo de modificación:
+        </p>
+
+        <div class="row g-4">
+          <div class="col-md-6">
+            <div class="border rounded-4 p-4 h-100 bg-white">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge bg-success bg-opacity-10 text-success border border-success-subtle rounded-pill px-3 py-1.5 fw-bold">1. Transferencia Bancaria Directa</span>
+              </div>
+              <h6 class="fw-bold text-dark mt-2">Desembolso con Comprobante Auditado</h6>
+              <p class="text-secondary small lh-base mb-2">
+                Cuando se aprueba una cancelación total o parcial con devolución monetaria, el área financiera de Monagua realiza la transferencia directa a la cuenta bancaria o billetera digital del titular (Bancolombia, Nequi, Daviplata u otra entidad nacional registrada).
+              </p>
+              <ul class="text-secondary small lh-base ps-3 mb-0">
+                <li><strong>Plazo de desembolso:</strong> Entre <strong>3 y 5 días hábiles</strong> contados desde la aprobación de la solicitud.</li>
+                <li><strong>Soporte verificable:</strong> La administración adjunta obligatoriamente la <strong>captura del comprobante bancario y número de referencia</strong> en tu panel <em>Mis Reembolsos</em>.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="border rounded-4 p-4 h-100 bg-white">
+              <div class="d-flex align-items-center gap-2 mb-2">
+                <span class="badge bg-primary bg-opacity-10 text-primary border border-primary-subtle rounded-pill px-3 py-1.5 fw-bold">2. Cancelación Parcial y Saldo a Favor</span>
+              </div>
+              <h6 class="fw-bold text-dark mt-2">Reducción de Pasajeros y Nota de Crédito</h6>
+              <p class="text-secondary small lh-base mb-2">
+                Si tu reserva ya fue pagada y confirmada para 2 o más personas pero algún acompañante no puede asistir, no necesitas anular todo el viaje: puedes usar <strong>Reducir personas (Cancelación parcial)</strong> antes de la fecha del tour.
+              </p>
+              <ul class="text-secondary small lh-base ps-3 mb-0">
+                <li>El comprobante de pago original permanece intacto y se emite una <strong>Nota de Crédito contable (NC)</strong> aplicando el mismo tramo de anticipación.</li>
+                <li>Puedes elegir entre <strong>Saldo a Favor instantáneo</strong> en tu cuenta Monagua para próximos viajes o <strong>Reembolso parcial bancario</strong> en <em>Mis Reembolsos</em>.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. RESPONSABILIDADES, SEGURIDAD EN ALTA MONTAÑA Y MENORES -->
       <div id="responsabilidades" class="card section-card rounded-4 p-4 p-md-5 mb-4 shadow-sm">
         <h3 class="fw-bold mb-4 d-flex align-items-center gap-3 text-dark">
           <div class="icon-circle"><i class="bi bi-shield-shaded"></i></div>
-          4. Responsabilidades
+          5. Operación en Alta Montaña, Sostenibilidad y Responsabilidades
         </h3>
-        <p class="text-secondary lh-lg mb-0 fs-6">Monagua actúa exclusivamente como intermediario entre el cliente y los prestadores de servicios de terceros (hoteles, transporte, alimentación y atracciones adicionales). No nos hacemos responsables por retrasos climáticos, cierres viales o situaciones de fuerza mayor que alteren el itinerario original. No obstante, nuestro compromiso es brindar asistencia total y gestión expedita para lograr reprogramaciones justas.</p>
+        <ul class="text-secondary lh-lg fs-6 ps-3 mb-0">
+          <li class="mb-2">
+            <strong>Seguridad y Póliza de Asistencia:</strong> Toda reserva confirmada incluye acompañamiento obligatorio de guías locales certificados (RNT / SENA) y póliza de asistencia médica contra accidentes durante la actividad. El viajero se compromete a declarar condiciones médicas relevantes, portar indumentaria apta para páramo y acatar las instrucciones de seguridad del guía.
+          </li>
+          <li class="mb-2">
+            <strong>Puntualidad e Inicio de Ruta:</strong> Debido a las condiciones meteorológicas del Páramo de Ocetá, se concede un tiempo máximo de espera de <strong>15 minutos</strong> en el punto de encuentro pactado. La inasistencia o llegada tardía fuera de dicho margen se considerará <em>No-Show</em> sin derecho a reembolso.
+          </li>
+          <li class="mb-2">
+            <strong>Protección de Páramos (Ley 1930 de 2018):</strong> Queda estrictamente prohibido tocar, cortar o pisar frailejones y musgos, encender fogatas, volar drones sin permiso de la autoridad ambiental, ingresar mascotas a zonas de reserva estricta o abandonar residuos (principio <em>No Deje Rastro</em>).
+          </li>
+          <li class="mb-0">
+            <strong>Protección de Menores (Ley 679 de 2001 y Ley 1336 de 2009):</strong> Monagua rechaza y denuncia toda forma de Explotación Sexual Comercial de Niños, Niñas y Adolescentes (ESCNNA). Todo menor de edad debe viajar en compañía de al menos uno de sus padres o un adulto responsable con autorización legal autenticada y documento de identidad.
+          </li>
+        </ul>
       </div>
 
-      <!-- 5 -->
+      <!-- 6. PRIVACIDAD Y PQRS -->
       <div id="privacidad" class="card section-card rounded-4 p-4 p-md-5 mb-4 shadow-sm">
         <h3 class="fw-bold mb-4 d-flex align-items-center gap-3 text-dark">
           <div class="icon-circle"><i class="bi bi-lock-fill"></i></div>
-          5. Protección de Datos
+          6. Protección de Datos Personales y Canal PQRS
         </h3>
-        <p class="text-secondary lh-lg mb-0 fs-6">Sus datos personales, financieros y de registro son tratados con estricta confidencialidad conforme a la <strong>Ley 1581 de 2012</strong> de la República de Colombia. No compartimos, vendemos ni alquilamos su información con terceros sin su consentimiento explícito y previo. Como titular de sus datos, usted puede solicitar acceso, corrección o eliminación definitiva escribiendo a nuestro canal oficial: <a href="mailto:contacto@monagua.com" class="text-success fw-bold text-decoration-none">contacto@monagua.com</a>.</p>
+        <p class="text-secondary lh-lg mb-3 fs-6">
+          Sus datos personales, documentos de identidad y soportes bancarios son tratados bajo estrictos estándares de seguridad y confidencialidad conforme a la <strong>Ley 1581 de 2012</strong> y el <strong>Decreto 1377 de 2013</strong> (Régimen de Habeas Data en Colombia), exclusivamente para la gestión de reservas, emisión de pólizas de seguro, facturación, desembolso de reembolsos y notificaciones del servicio.
+        </p>
+        <p class="text-secondary lh-lg mb-0 fs-6">
+          Como titular de la información puede conocer, actualizar, rectificar o suprimir sus datos, así como presentar cualquier Petición, Queja, Reclamo o Sugerencia con número de radicado oficial en nuestro módulo <a href="{% url 'pqrs' %}" class="text-success fw-bold text-decoration-none">Centro de PQRS</a> o escribiendo a <a href="mailto:contacto@monagua.com" class="text-success fw-bold text-decoration-none">contacto@monagua.com</a>.
+        </p>
       </div>
 
       <!-- Soporte Banner -->
@@ -247,13 +378,19 @@
             <i class="bi bi-chat-quote-fill" style="font-size: 10rem; color: #198754;"></i>
         </div>
         <div class="position-relative z-1">
-            <h4 class="fw-bold text-dark mb-2">¿Tienes alguna duda adicional?</h4>
-            <p class="text-muted mb-4 fs-6">Condy y nuestro equipo de soporte jurídico están listos para resolver cualquier inquietud sobre nuestros términos.</p>
-            <a href="https://mail.google.com/mail/?view=cm&fs=1&to=vt74117@gmail.com&su=Dudas%20sobre%20los%20términos%20legales"
-               target="_blank"
-               class="btn btn-success btn-lg fw-bold rounded-pill px-5 shadow-sm" style="transition: all 0.3s ease;">
-              <i class="bi bi-envelope-paper-fill me-2"></i> Contactar Soporte
-            </a>
+            <h4 class="fw-bold text-dark mb-2">¿Tienes alguna duda sobre un pago o reembolso?</h4>
+            <p class="text-muted mb-4 fs-6">Condy y nuestro equipo de atención al viajero están disponibles para orientarte o recibir tu solicitud formal.</p>
+            <div class="d-flex flex-wrap justify-content-center gap-3">
+              <a href="{% url 'pqrs' %}"
+                 class="btn btn-success btn-lg fw-bold rounded-pill px-4 shadow-sm" style="transition: all 0.3s ease;">
+                <i class="bi bi-chat-square-text-fill me-2"></i> Radicar PQRS Oficial
+              </a>
+              <a href="https://mail.google.com/mail/?view=cm&fs=1&to=vt74117@gmail.com&su=Dudas%20sobre%20los%20términos%20legales"
+                 target="_blank"
+                 class="btn btn-outline-success btn-lg fw-bold rounded-pill px-4 bg-white shadow-sm" style="transition: all 0.3s ease;">
+                <i class="bi bi-envelope-paper-fill me-2"></i> Contactar Soporte
+              </a>
+            </div>
         </div>
       </div>
 
@@ -262,6 +399,5 @@
 </div>
 
 <script src="{% static 'js/terminos.js' %}"></script>
-</div>
 
 {% endblock %}

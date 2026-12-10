@@ -925,8 +925,8 @@ class Reserva(models.Model):
         Fuente única de verdad de los Términos y Condiciones oficiales de Monagua
         (/terminos-y-condiciones/#cancelaciones), calculados con los días calendario
         entre la fecha de solicitud y la fecha de inicio del tour:
-        - Más de 15 días calendario (> 15): 90% reembolso / 10% penalidad (Favorable).
-        - Entre 5 y 15 días calendario (5 a 15): 50% reembolso / 50% penalidad (Parcial).
+        - Más de 10 días calendario (> 10): 100% reembolso / 0% penalidad (Cancelación Gratuita).
+        - Entre 5 y 10 días calendario (5 a 10): 75% reembolso / 25% penalidad (Favorable).
         - Entre 2 y 4 días calendario / 48 a 96 h (2 a 4): 50% reembolso / 50% penalidad (Parcial).
         - Menos de 2 días calendario / 48 h (< 2): 0% reembolso / 100% penalidad (Sin reembolso - No-Show).
         """
@@ -956,33 +956,33 @@ class Reserva(models.Model):
         dias_mostrar = max(0, dias_restantes)
         texto_anticipacion = f"{dias_mostrar} día{'s' if dias_mostrar != 1 else ''} calendario antes del tour"
 
-        if dias_restantes > 15:
+        if dias_restantes > 10:
             return {
-                'tramo': 'favorable',
-                'porcentaje_reembolso': Decimal('90'),
-                'porcentaje_penalidad': Decimal('10'),
+                'tramo': 'gratuita',
+                'porcentaje_reembolso': Decimal('100'),
+                'porcentaje_penalidad': Decimal('0'),
                 'dias_restantes': dias_mostrar,
                 'horas_restantes': horas_restantes,
                 'badge_class': 'bg-success',
-                'etiqueta': 'Más de 15 días — Favorable',
-                'descripcion': 'Política Favorable (Más de 15 días calendario antes del tour): Reembolso del 90% / Penalidad del 10%.',
+                'etiqueta': 'Más de 10 días — Cancelación Gratuita',
+                'descripcion': 'Cancelación Gratuita (Más de 10 días calendario antes del tour): Reembolso del 100% / Sin penalidad (0%).',
                 'texto_anticipacion': texto_anticipacion,
             }
         if dias_restantes >= 5:
             return {
-                'tramo': 'parcial_5_15',
-                'porcentaje_reembolso': Decimal('50'),
-                'porcentaje_penalidad': Decimal('50'),
+                'tramo': 'favorable',
+                'porcentaje_reembolso': Decimal('75'),
+                'porcentaje_penalidad': Decimal('25'),
                 'dias_restantes': dias_mostrar,
                 'horas_restantes': horas_restantes,
-                'badge_class': 'bg-warning text-dark',
-                'etiqueta': 'Entre 5 y 15 días — Parcial',
-                'descripcion': 'Política Parcial (Entre 5 y 15 días calendario antes del tour): Reembolso del 50% / Penalidad del 50%.',
+                'badge_class': 'bg-success',
+                'etiqueta': 'Entre 5 y 10 días — Favorable',
+                'descripcion': 'Política Favorable (Entre 5 y 10 días calendario antes del tour): Reembolso del 75% / Penalidad del 25%.',
                 'texto_anticipacion': texto_anticipacion,
             }
         if dias_restantes >= 2:
             return {
-                'tramo': 'parcial_2_4',
+                'tramo': 'parcial',
                 'porcentaje_reembolso': Decimal('50'),
                 'porcentaje_penalidad': Decimal('50'),
                 'dias_restantes': dias_mostrar,
@@ -1008,10 +1008,10 @@ class Reserva(models.Model):
         """
         Evalúa la política de devolución para cancelación parcial (reducción de personas)
         aplicando estrictamente los Términos y Condiciones oficiales de Monagua:
-        - Más de 15 días calendario: 90% devolución / 10% penalidad.
-        - Entre 5 y 15 días calendario: 50% devolución / 50% penalidad.
-        - Entre 2 y 4 días calendario (48 a 96 h): 50% devolución / 50% penalidad.
-        - Menos de 2 días calendario (< 48 h): 0% devolución / 100% penalidad.
+        - Más de 10 días calendario: 100% devolución / 0% penalidad (Cancelación Gratuita).
+        - Entre 5 y 10 días calendario: 75% devolución / 25% penalidad (Favorable).
+        - Entre 2 y 4 días calendario (48 a 96 h): 50% devolución / 50% penalidad (Parcial).
+        - Menos de 2 días calendario (< 48 h): 0% devolución / 100% penalidad (Sin reembolso).
         """
         return self.obtener_tramo_terminos(ahora=ahora)
 
@@ -1020,9 +1020,9 @@ class Reserva(models.Model):
         Calcula automáticamente la penalidad y el reembolso según los Términos y Condiciones
         oficiales de Monagua (/terminos-y-condiciones/#cancelaciones):
         - Reserva sin pago registrado: 0% penalidad ($0), 0% reembolso ($0).
-        - Más de 15 días calendario antes del tour: 10% penalidad, 90% reembolso.
-        - Entre 5 y 15 días calendario antes del tour: 50% penalidad, 50% reembolso.
-        - Entre 2 y 4 días calendario (48 a 96 h) antes del tour: 50% penalidad, 50% reembolso.
+        - Más de 10 días calendario antes del tour: 0% penalidad, 100% reembolso (Cancelación Gratuita).
+        - Entre 5 y 10 días calendario antes del tour: 25% penalidad, 75% reembolso (Favorable).
+        - Entre 2 y 4 días calendario (48 a 96 h) antes del tour: 50% penalidad, 50% reembolso (Parcial).
         - Menos de 2 días calendario (48 h) antes del tour: 100% penalidad, 0% reembolso (No-Show).
         """
         pago = getattr(self, 'pago', None)
@@ -1040,7 +1040,7 @@ class Reserva(models.Model):
                 'horas_restantes': 0.0,
                 'dias_restantes': 0,
                 'etiqueta': 'Sin pago registrado',
-                'descripcion': 'Reserva sin pago registrado: Cancelación sin costo ni penalidad.',
+                'descripcion': 'Reserva sin pago registrado: Cancelación inmediata sin costo ni penalidad.',
                 'badge_class': 'bg-secondary',
                 'texto_anticipacion': 'Sin pago registrado'
             }
@@ -1055,15 +1055,15 @@ class Reserva(models.Model):
             pct_penalidad = (penalidad / monto_pagado * Decimal('100')).quantize(Decimal('1'))
             pct_reembolso = max(Decimal('0'), Decimal('100') - pct_penalidad)
 
-            if pct_penalidad <= 10:
+            if pct_penalidad <= 25:
                 tramo = 'favorable'
-                etiqueta = 'Más de 15 días — Favorable'
-                desc = f'Política Favorable (Más de 15 días calendario): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
+                etiqueta = 'Entre 5 y 10 días — Favorable'
+                desc = f'Política Favorable (Entre 5 y 10 días calendario): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
                 badge = 'bg-success'
             elif pct_penalidad <= 50:
                 tramo = 'parcial'
-                etiqueta = 'Entre 2 y 15 días — Parcial'
-                desc = f'Política Parcial (Entre 2 y 15 días calendario): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
+                etiqueta = 'Entre 2 y 4 días (48 a 96 h) — Parcial'
+                desc = f'Política Parcial (Entre 2 y 4 días calendario): Reembolso del {pct_reembolso:.0f}% / Penalidad del {pct_penalidad:.0f}%.'
                 badge = 'bg-warning text-dark'
             else:
                 tramo = 'sin_reembolso'
@@ -1298,21 +1298,44 @@ class Notificacion(models.Model):
 
     def get_destino_url(self):
         """Devuelve la ruta de la pantalla asociada a la notificación."""
-        tipo = (self.tipo or '').lower()
+        import unicodedata
+
+        def _norm(txt):
+            return ''.join(
+                c for c in unicodedata.normalize('NFKD', (txt or '').lower())
+                if not unicodedata.combining(c)
+            )
+
+        tipo = _norm(self.tipo)
+        msg = _norm(self.mensaje)
         es_admin = bool(self.usuario and (self.usuario.is_staff or getattr(self.usuario, 'es_admin', False)))
 
         if es_admin:
-            if 'pqrs' in tipo:
+            if 'reembolso' in tipo or 'reembolso' in msg:
+                return reverse('listar_reembolsos_admin')
+            if 'cancelac' in tipo or 'cancelac' in msg:
+                return reverse('listar_cancelaciones')
+            if any(k in tipo for k in ('pqrs', 'peticion', 'queja', 'reclamo', 'sugerencia')):
                 return reverse('listar_pqrs')
-            if 'reserva' in tipo:
+            if any(k in tipo for k in ('pago', 'comprobante', 'factura', 'penalidad', 'alerta_pago')):
+                return reverse('admin_comprobantes')
+            if 'reserva' in tipo or self.reserva_id:
                 return reverse('gestion_reservas')
             if 'categoria' in tipo:
                 return reverse('listar_categorias')
+            if 'paquete' in tipo:
+                return reverse('listar_paquetes')
+            if 'actividad' in tipo:
+                return reverse('listar_actividades')
+            if 'temporada' in tipo:
+                return reverse('listar_temporadas')
+            if 'tarifa' in tipo:
+                return reverse('listar_tarifas')
+            if 'promocion' in tipo:
+                return reverse('listar_promociones')
             if 'blog' in tipo:
                 return reverse('listar_blog')
-            if 'pago' in tipo or 'comprobante' in tipo or 'factura' in tipo:
-                return reverse('admin_comprobantes')
-            if 'calificacion' in tipo:
+            if 'calificacion' in tipo or 'experiencia' in tipo:
                 return reverse('listar_calificaciones')
             if 'guia' in tipo:
                 return reverse('gestion_guias')
@@ -1322,24 +1345,34 @@ class Notificacion(models.Model):
 
         es_guia = bool(self.usuario and getattr(self.usuario, 'es_guia', False))
         if es_guia:
-            return reverse('listar_notificaciones')
+            return reverse('perfil_detalles')
 
-        if 'categoria' in tipo:
-            return reverse('tours')
-        if 'pago' in tipo or 'comprobante' in tipo or 'factura' in tipo:
+        if 'reembolso' in tipo or 'reembolso' in msg:
+            return reverse('mis_reembolsos_usuario')
+        if 'cancelac' in tipo or 'cancelac' in msg:
+            return reverse('mis_cancelaciones')
+        if any(k in tipo for k in ('pago', 'comprobante', 'factura', 'penalidad', 'alerta_pago')):
             return reverse('mis_comprobantes')
+        if any(k in tipo for k in ('pqrs', 'peticion', 'queja', 'reclamo', 'sugerencia')):
+            return reverse('mis_pqrs')
+        if 'calificacion' in tipo or 'experiencia' in tipo:
+            return reverse('mis_calificaciones')
+        if any(k in tipo for k in ('categoria', 'paquete', 'actividad', 'temporada', 'tarifa')):
+            return reverse('tours')
+        if 'promocion' in tipo:
+            return reverse('promociones_publicas')
         if 'blog' in tipo or 'articulo' in tipo or 'historia' in tipo:
             return reverse('blog')
-        if 'pqrs' in tipo:
-            return reverse('mis_pqrs')
-        if 'reserva' in tipo:
+        if 'reserva' in tipo or self.reserva_id:
             return reverse('mis_reservas_usuario')
+        if any(k in msg for k in ('contrasena', 'clave', 'seguridad')):
+            return reverse('configuracion_usuario')
+        if 'usuario' in tipo or 'perfil' in msg:
+            return reverse('perfil_detalles')
         if 'autentic' in tipo or 'login' in tipo or 'sesion' in tipo:
             return reverse('dashboard_turista')
-        if self.reserva_id:
-            return reverse('mis_reservas_usuario')
 
-        return reverse('listar_notificaciones')
+        return reverse('dashboard_turista')
 
     def __str__(self):
         return f'Notificación {self.id} - {self.usuario}'
@@ -1831,7 +1864,9 @@ class Reembolso(models.Model):
     @property
     def politica_tramo_label(self):
         pct_r = self.porcentaje_reembolso
-        if pct_r >= 90:
+        if pct_r >= 100:
+            return f"Cancelación Gratuita ({pct_r:.0f}% reembolso / {self.porcentaje_penalidad:.0f}% penalidad)"
+        if pct_r >= 75:
             return f"Favorable ({pct_r:.0f}% reembolso / {self.porcentaje_penalidad:.0f}% penalidad)"
         if pct_r >= 50:
             return f"Parcial ({pct_r:.0f}% reembolso / {self.porcentaje_penalidad:.0f}% penalidad)"
@@ -1840,7 +1875,7 @@ class Reembolso(models.Model):
     @property
     def politica_badge_class(self):
         pct_r = self.porcentaje_reembolso
-        if pct_r >= 90:
+        if pct_r >= 75:
             return "bg-success bg-opacity-10 text-success border border-success border-opacity-25"
         if pct_r >= 50:
             return "bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25"

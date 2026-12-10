@@ -97,7 +97,8 @@
 
                     <div class="small text-muted">
                         <strong>Política aplicada:</strong> {{ nota.politica_aplicada }}<br>
-                        {% if nota.motivo %}<strong>Motivo:</strong> {{ nota.motivo }}{% endif %}
+                        {% if nota.motivo %}<strong>Motivo:</strong> {{ nota.motivo }}<br>{% endif %}
+                        <span class="d-inline-block mt-2">Emitido conforme a las <a href="{% url 'terminos' %}#reembolsos" class="text-success fw-semibold text-decoration-none">Condiciones de Reembolso, Notas de Crédito y Saldo a Favor</a> de Monagua.</span>
                     </div>
                 </div>
             </div>

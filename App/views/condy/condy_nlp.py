@@ -319,10 +319,15 @@ def consultar_gemini(mensaje, request):
         "   - El usuario realiza el pago y luego debe subir su comprobante en /pagos/enviar-comprobante/.\n"
         "   - Ninguna reserva se confirma sin pago 100% verificado y aprobado por administración.\n"
         "   - Tras aprobación, el turista puede descargar su Factura Legal en PDF con código QR desde /reservas/mis-reservas/.\n"
-        "8. POLÍTICAS DE CANCELACIÓN, NOTAS DE CRÉDITO Y REEMBOLSOS:\n"
-        "   - Modificación de personas o cupos: se puede reducir cupos generando una Nota de Crédito contable.\n"
-        "   - Cancelaciones: el turista puede solicitarla desde 'Mis Reservas'. Con >48 horas aplican mejores condiciones.\n"
-        "   - La administración tramita el reembolso vía transferencia bancaria y adjunta el comprobante bancario visible en 'Mis Reembolsos'.\n"
+        "8. POLÍTICAS DE CANCELACIÓN, NOTAS DE CRÉDITO Y REEMBOLSOS (/terminos-y-condiciones/):\n"
+        "   - Reservas sin pago confirmado: cancelación inmediata sin costo ($0 penalidad).\n"
+        "   - Escala oficial para reservas pagadas (por días calendario antes del tour):\n"
+        "     * Más de 10 días: 100% de reembolso (0% penalidad - Cancelación Gratuita).\n"
+        "     * Entre 5 y 10 días: 75% de reembolso (25% penalidad - Favorable).\n"
+        "     * Entre 2 y 4 días (48 a 96 h): 50% de reembolso (50% penalidad - Parcial).\n"
+        "     * Menos de 2 días (<48 h) o No-Show: 0% reembolso (100% penalidad), salvo fuerza mayor ambiental atribuible a Monagua (100%).\n"
+        "   - Reducción parcial de personas en reservas pagadas: emite Nota de Crédito contable para Saldo a Favor instantáneo o reembolso parcial.\n"
+        "   - La administración transfiere el reembolso bancario en 3 a 5 días hábiles y adjunta el comprobante bancario visible en 'Mis Reembolsos'.\n"
         "9. CONTACTO OFICIAL ÚNICO:\n"
         "   - Teléfono/WhatsApp oficial: +57 322 3465191. Correo institucional: contacto@monagua.com.\n"
         "10. RADICACIÓN DE PQRS:\n"
@@ -1054,11 +1059,14 @@ def construir_faqs(user=None):
                 "derecho de retracto",
             ],
             "answer": (
-                "🔄 **Políticas de Cancelación y Reembolsos:**\n\n"
-                "Puedes solicitar la cancelación de tu reserva en **Mis Reservas** especificando el motivo:\n"
-                "• **Más de 48 horas de anticipación**: Aplica a las condiciones más favorables de reembolso o reprogramación con penalidad mínima.\n"
-                "• **Menos de 24 horas o inasistencia**: Pueden aplicar penalidades por costos logísticos y pólizas ya emitidas.\n"
-                "• **Desembolso del Reembolso**: Tras ser aprobada la cancelación, la administración realiza la transferencia bancaria (Nequi, Daviplata o banco) y adjunta el comprobante bancario oficial en tu módulo de 'Mis Reembolsos'."
+                "🔄 **Políticas de Cancelación y Reembolsos Oficiales:**\n\n"
+                "Puedes cancelar o reducir cupos desde **Mis Reservas** según los días calendario antes del tour:\n"
+                "• **Sin pago confirmado aún**: Anulación inmediata con **$0 penalidad**.\n"
+                "• **Más de 10 días antes**: **100% de reembolso** (Cancelación Gratuita, 0% penalidad).\n"
+                "• **Entre 5 y 10 días antes**: **75% de reembolso** (25% penalidad operativa).\n"
+                "• **Entre 2 y 4 días (48 a 96 h)**: **50% de reembolso** (50% penalidad por pólizas y logística).\n"
+                "• **Menos de 48 horas o No-Show**: Sin reembolso (salvo cierre ambiental o fuerza mayor de Monagua, donde aplica 100%).\n\n"
+                "Tras aprobarse, transferimos tu reembolso en **3 a 5 días hábiles** (Bancolombia, Nequi, Daviplata) con comprobante descargable en **Mis Reembolsos**, o puedes elegir **Saldo a Favor instantáneo** en reducciones parciales."
             ),
             "link_url": "/reservas/mis-reservas/",
             "link_text": "Gestionar cancelación en Mis Reservas",
