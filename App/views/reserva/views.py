@@ -1253,22 +1253,17 @@ def editar_cancelacion_admin(request, reserva_id):
                 reembolso.notas_admin = nota_admin
                 reembolso.save()
 
-        if estado_reembolso in {'nota_credito', 'pagado'}:
+        if estado_reembolso == 'pagado':
             if reserva.monto_reembolsable <= 0:
                 messages.error(request, "Esta reserva no tiene un monto reembolsable.")
                 return redirect('editar_cancelacion_admin', reserva_id=reserva.id)
-            reserva.estado_reembolso = estado_reembolso
-            if estado_reembolso == 'nota_credito':
-                reserva.banco_reembolso = ''
-                reserva.referencia_reembolso = ''
-                reserva.fecha_reembolso = timezone.now()
-            else:
-                if not banco_reembolso or not referencia_reembolso:
-                    messages.error(request, "Para registrar un reembolso pagado debes indicar banco y referencia.")
-                    return redirect('editar_cancelacion_admin', reserva_id=reserva.id)
-                reserva.banco_reembolso = banco_reembolso
-                reserva.referencia_reembolso = referencia_reembolso
-                reserva.fecha_reembolso = timezone.now()
+            if not banco_reembolso or not referencia_reembolso:
+                messages.error(request, "Para registrar un reembolso pagado debes indicar banco y referencia.")
+                return redirect('editar_cancelacion_admin', reserva_id=reserva.id)
+            reserva.estado_reembolso = 'pagado'
+            reserva.banco_reembolso = banco_reembolso
+            reserva.referencia_reembolso = referencia_reembolso
+            reserva.fecha_reembolso = timezone.now()
 
         reserva.save()
 
@@ -1572,14 +1567,14 @@ def reducir_personas_reserva_pagada(request, reserva_id):
     """
     Permite al usuario reducir personas en una reserva ya pagada (cancelación parcial)
     sin cancelar toda la reserva, aplicando la política escalonada de anticipación,
-    liberando cupos, procesando reembolso parcial o saldo a favor y emitiendo NotaCredito
+    liberando cupos, registrando el reembolso parcial bancario y emitiendo NotaCredito
     vinculada al pago original (manteniendo intacto el comprobante original).
     """
     if request.method != 'POST':
         return redirect('mis_reservas_usuario')
 
     with transaction.atomic():
-        reserva = Reserva.objects.select_for_update().select_related('paquete', 'pago', 'usuario').filter(
+        reserva = Reserva.objects.select_for_update(of=('self',)).select_related('paquete', 'pago', 'usuario').filter(
             id=reserva_id,
             usuario=request.user
         ).first()
@@ -1602,9 +1597,12 @@ def reducir_personas_reserva_pagada(request, reserva_id):
             messages.error(request, 'Los números de adultos y menores no son válidos.')
             return redirect('mis_reservas_usuario')
 
-        modalidad = (request.POST.get('modalidad') or '').strip().lower()
-        if modalidad not in ('reembolso', 'credito'):
-            messages.error(request, 'Debes elegir entre reembolso parcial al método original o saldo a favor.')
+        modalidad = (request.POST.get('modalidad') or 'reembolso').strip().lower()
+        if modalidad != 'reembolso':
+            messages.error(
+                request,
+                'En Monagua no existe saldo o crédito a favor en cuenta; la devolución se gestiona únicamente mediante reembolso parcial por transferencia bancaria.'
+            )
             return redirect('mis_reservas_usuario')
 
         if adultos < 1:
@@ -1658,11 +1656,6 @@ def reducir_personas_reserva_pagada(request, reserva_id):
 
         if monto_devuelto <= Decimal('0.00'):
             estado_nota = 'sin_reembolso'
-        elif modalidad == 'credito':
-            estado_nota = 'procesada'
-            usuario_locked = Usuario.objects.select_for_update().get(pk=request.user.pk)
-            usuario_locked.saldo_favor = (usuario_locked.saldo_favor or Decimal('0.00')) + monto_devuelto
-            usuario_locked.save(update_fields=['saldo_favor'])
         else:
             estado_nota = 'pendiente_reembolso'
 
@@ -1696,12 +1689,7 @@ def reducir_personas_reserva_pagada(request, reserva_id):
             )
 
         # Notificar al turista
-        if estado_nota == 'procesada':
-            detalle_dinero = (
-                f"Se acreditaron COP ${monto_devuelto:,.0f} ({politica['porcentaje_reembolso']:.0f}%) a tu saldo a favor "
-                f"(penalidad {porcentaje_penalidad:.0f}% según Términos y Condiciones)."
-            )
-        elif estado_nota == 'pendiente_reembolso':
+        if estado_nota == 'pendiente_reembolso':
             detalle_dinero = (
                 f"Se registró tu solicitud de reembolso parcial por COP ${monto_devuelto:,.0f} ({politica['porcentaje_reembolso']:.0f}%) "
                 f"en 'Mis Reembolsos' (penalidad {porcentaje_penalidad:.0f}% según Términos y Condiciones)."

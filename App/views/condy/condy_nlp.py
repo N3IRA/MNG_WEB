@@ -168,24 +168,22 @@ def obtener_resumen_pqrs(user):
 
 
 def obtener_resumen_saldo_favor(user):
-    """Consulta el saldo a favor y notas de crédito del usuario autenticado."""
+    """Consulta las notas de crédito recientes del usuario autenticado (Monagua no maneja saldo a favor en cuenta)."""
     if not user or not user.is_authenticated:
         return None
     try:
-        saldo = getattr(user, "saldo_favor", Decimal("0.00"))
-        lineas = [f"Tu saldo a favor actual en cuenta es: **COP ${saldo:,.0f}**."]
         from App.models import NotaCredito
 
         notas = list(
             NotaCredito.objects.filter(usuario=user).order_by("-fecha_emision")[:2]
         )
         if notas:
-            lineas.append("Notas de crédito recientes:")
+            lineas = ["Notas de crédito recientes:"]
             for nc in notas:
                 lineas.append(
                     f"• `{nc.codigo}`: COP ${nc.monto_devuelto:,.0f} ({nc.get_estado_display()})"
                 )
-        return "\n".join(lineas)
+            return "\n".join(lineas)
     except Exception:
         pass
     return None
@@ -277,9 +275,9 @@ def consultar_gemini(mensaje, request):
         pq_info = obtener_resumen_pqrs(user)
         if pq_info:
             usuario_info += f"- Sus solicitudes PQRS:\n{pq_info}\n"
-        saldo_info = obtener_resumen_saldo_favor(user)
-        if saldo_info:
-            usuario_info += f"- Su saldo a favor:\n{saldo_info}\n"
+        notas_info = obtener_resumen_saldo_favor(user)
+        if notas_info:
+            usuario_info += f"- Sus notas de crédito:\n{notas_info}\n"
 
     system_instruction = (
         "Eres Cóndy, el cóndor andino guardián y asistente virtual oficial de 'Monagua Turismo', "
@@ -326,7 +324,7 @@ def consultar_gemini(mensaje, request):
         "     * Entre 5 y 10 días: 75% de reembolso (25% penalidad - Favorable).\n"
         "     * Entre 2 y 4 días (48 a 96 h): 50% de reembolso (50% penalidad - Parcial).\n"
         "     * Menos de 2 días (<48 h) o No-Show: 0% reembolso (100% penalidad), salvo fuerza mayor ambiental atribuible a Monagua (100%).\n"
-        "   - Reducción parcial de personas en reservas pagadas: emite Nota de Crédito contable para Saldo a Favor instantáneo o reembolso parcial.\n"
+        "   - Reducción parcial de personas en reservas pagadas: emite Nota de Crédito contable y registra reembolso parcial bancario (Monagua NO maneja saldo ni crédito a favor en cuenta).\n"
         "   - La administración transfiere el reembolso bancario en 3 a 5 días hábiles y adjunta el comprobante bancario visible en 'Mis Reembolsos'.\n"
         "9. CONTACTO OFICIAL ÚNICO:\n"
         "   - Teléfono/WhatsApp oficial: +57 322 3465191. Correo institucional: contacto@monagua.com.\n"
@@ -951,14 +949,14 @@ def construir_faqs(user=None):
                 "Si ya tienes una reserva pagada pero necesitas reducir el número de personas, puedes hacerlo desde **Mis Reservas**:\n"
                 "• El sistema recalcula el valor correspondiente a los cupos liberados.\n"
                 "• Si la modificación se realiza dentro de los tiempos estipulados por política, se genera automáticamente una **Nota de Crédito**.\n"
-                "• Ese monto se acredita como **Saldo a Favor** en tu cuenta para adquirir otros tours o solicitar reembolso bancario."
+                "• El monto correspondiente se gestiona como **Reembolso parcial por transferencia bancaria** en **Mis Reembolsos** (en Monagua no existe saldo ni crédito a favor en cuenta)."
             ),
             "link_url": "/reservas/mis-reservas/",
             "link_text": "Gestionar mis reservas",
             "options": [
                 "¿Qué es una nota de crédito?",
                 "Políticas de cancelación",
-                "Consultar saldo a favor",
+                "Ver mis reembolsos",
             ],
         },
         # 17. Pagos y Métodos de Pago
@@ -1066,13 +1064,13 @@ def construir_faqs(user=None):
                 "• **Entre 5 y 10 días antes**: **75% de reembolso** (25% penalidad operativa).\n"
                 "• **Entre 2 y 4 días (48 a 96 h)**: **50% de reembolso** (50% penalidad por pólizas y logística).\n"
                 "• **Menos de 48 horas o No-Show**: Sin reembolso (salvo cierre ambiental o fuerza mayor de Monagua, donde aplica 100%).\n\n"
-                "Tras aprobarse, transferimos tu reembolso en **3 a 5 días hábiles** (Bancolombia, Nequi, Daviplata) con comprobante descargable en **Mis Reembolsos**, o puedes elegir **Saldo a Favor instantáneo** en reducciones parciales."
+                "Tras aprobarse, transferimos tu reembolso (total o parcial por reducción de cupos) en **3 a 5 días hábiles** (Bancolombia, Nequi, Daviplata) con comprobante descargable en **Mis Reembolsos**."
             ),
             "link_url": "/reservas/mis-reservas/",
             "link_text": "Gestionar cancelación en Mis Reservas",
             "options": [
                 "¿Qué es una nota de crédito?",
-                "Consultar saldo a favor",
+                "Ver mis reservas",
                 "Radicar PQRS",
             ],
         },
@@ -1092,8 +1090,8 @@ def construir_faqs(user=None):
                 "saldo pendiente",
             ],
             "answer": "",  # Se autogenera dinámicamente según el usuario
-            "link_url": "/perfil/",
-            "link_text": "Ver mi perfil y saldo",
+            "link_url": "/reservas/mis-reservas/",
+            "link_text": "Ir a Mis Reservas",
             "options": [
                 "Ver mis reservas",
                 "Ver catálogo de tours",
@@ -1696,18 +1694,18 @@ def procesar_mensaje(mensaje, request):
             else:
                 respuesta_texto = "Puedes consultar el estado y respuestas de todas tus PQRS desde tu cuenta en la sección 'Mis PQRS'."
 
-        # 3. Si consulta por su saldo a favor y notas de crédito
+        # 3. Si consulta por saldo a favor / notas de crédito
         elif mejor_coincidencia["id"] == "saldo_a_favor_notas_credito":
-            resumen_saldo = obtener_resumen_saldo_favor(user)
-            if resumen_saldo:
-                respuesta_texto = (
-                    f"{resumen_saldo}\n\n"
-                    f"Recuerda que tu saldo a favor se aplica automáticamente en futuras reservas o puedes solicitar su reembolso formal."
-                )
-            elif user and user.is_authenticated:
-                respuesta_texto = "Actualmente tu saldo a favor es de COP $0. Las notas de crédito se generan cuando reduces cupos o cancelas reservas conforme a las políticas."
+            resumen_notas = obtener_resumen_saldo_favor(user)
+            aviso_sin_saldo = (
+                "En Monagua no manejamos saldo ni crédito a favor en cuenta. "
+                "Todas las devoluciones por cancelación o reducción de personas se procesan mediante "
+                "**reembolso por transferencia bancaria** (3 a 5 días hábiles) con soporte auditable en **Mis Reembolsos**."
+            )
+            if resumen_notas:
+                respuesta_texto = f"{aviso_sin_saldo}\n\n{resumen_notas}"
             else:
-                respuesta_texto = "Para consultar tu saldo a favor y notas de crédito, por favor inicia sesión en tu cuenta."
+                respuesta_texto = aviso_sin_saldo
 
         resultado = {
             "response": respuesta_texto,

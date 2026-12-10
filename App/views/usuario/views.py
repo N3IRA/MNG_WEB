@@ -159,7 +159,6 @@ def perfil_turista_view(request):
             'total_reservas': reservas_qs.count(),
             'reservas_confirmadas': reservas_qs.filter(estado_reserva__in=['confirmada', 'CONFIRMADA', 'completada']).count(),
             'reservas_pendientes': reservas_qs.filter(estado_reserva__in=['pendiente', 'PENDIENTE']).count(),
-            'saldo_favor': getattr(user, 'saldo_favor', 0),
         }
 
     return render(request, 'usuario/perfil/perfil.html', {

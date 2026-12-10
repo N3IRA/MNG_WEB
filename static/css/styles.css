@@ -580,7 +580,7 @@ body:has(.menu-hamburguesa-premium.show) {
 }
 
 .menu-hamburguesa-premium__main-link {
-    font-size: clamp(2.5rem, 4.5vw, 3.6rem) !important;
+    font-size: clamp(1.75rem, 3.5vw, 2.4rem) !important;
     font-weight: 700 !important;
     color: #ffffff !important;
     text-decoration: none !important;
@@ -619,14 +619,14 @@ body:has(.menu-hamburguesa-premium.show) {
     }
 
     .menu-hamburguesa-premium__main-link {
-        font-size: clamp(2.8rem, 10vw, 3.8rem) !important;
+        font-size: clamp(1.55rem, 6vw, 2.05rem) !important;
         line-height: 1.25 !important;
-        margin-bottom: 0.25rem !important;
+        margin-bottom: 0.15rem !important;
     }
 
     .menu-hamburguesa-premium__secondary-link {
-        font-size: clamp(1.2rem, 4.2vw, 1.45rem) !important;
-        margin-bottom: 0.5rem !important;
+        font-size: clamp(1rem, 3.8vw, 1.15rem) !important;
+        margin-bottom: 0.4rem !important;
     }
 }
 
@@ -1075,19 +1075,19 @@ body:has(.menu-hamburguesa-premium.show) {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
-    background: rgba(255,255,255,0.12) !important;
-    border-color: rgba(255,255,255,0.18) !important;
-    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+    background: transparent !important;
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
 }
 
 #sidebar-toggle:hover,
 #sidebar-toggle:focus,
 #sidebar-toggle:active,
 #sidebar-toggle.show {
-    background: rgba(255,255,255,0.18) !important;
-    border-color: rgba(255,255,255,0.26) !important;
-    color: #fff !important;
+    background: transparent !important;
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
 }
 
 #sidebar-overlay {
@@ -1760,7 +1760,7 @@ body:has(.menu-hamburguesa-premium.show) {
 }
 
 .menu-hamburguesa-premium__main-link {
-    font-size: clamp(2.5rem, 4.5vw, 3.6rem) !important;
+    font-size: clamp(1.75rem, 3.5vw, 2.4rem) !important;
     font-weight: 700 !important;
     color: #ffffff !important;
     text-decoration: none !important;
@@ -1799,14 +1799,14 @@ body:has(.menu-hamburguesa-premium.show) {
     }
 
     .menu-hamburguesa-premium__main-link {
-        font-size: clamp(2.8rem, 10vw, 3.8rem) !important;
+        font-size: clamp(1.55rem, 6vw, 2.05rem) !important;
         line-height: 1.25 !important;
-        margin-bottom: 0.25rem !important;
+        margin-bottom: 0.15rem !important;
     }
 
     .menu-hamburguesa-premium__secondary-link {
-        font-size: clamp(1.2rem, 4.2vw, 1.45rem) !important;
-        margin-bottom: 0.5rem !important;
+        font-size: clamp(1rem, 3.8vw, 1.15rem) !important;
+        margin-bottom: 0.4rem !important;
     }
 }
 
@@ -2255,19 +2255,19 @@ body:has(.menu-hamburguesa-premium.show) {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
-    background: rgba(255,255,255,0.12) !important;
-    border-color: rgba(255,255,255,0.18) !important;
-    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+    background: transparent !important;
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
 }
 
 #sidebar-toggle:hover,
 #sidebar-toggle:focus,
 #sidebar-toggle:active,
 #sidebar-toggle.show {
-    background: rgba(255,255,255,0.18) !important;
-    border-color: rgba(255,255,255,0.26) !important;
-    color: #fff !important;
+    background: transparent !important;
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
 }
 
 #sidebar-overlay {
@@ -2940,7 +2940,7 @@ body:has(.menu-hamburguesa-premium.show) {
 }
 
 .menu-hamburguesa-premium__main-link {
-    font-size: clamp(2.5rem, 4.5vw, 3.6rem) !important;
+    font-size: clamp(1.75rem, 3.5vw, 2.4rem) !important;
     font-weight: 700 !important;
     color: #ffffff !important;
     text-decoration: none !important;
@@ -2979,14 +2979,14 @@ body:has(.menu-hamburguesa-premium.show) {
     }
 
     .menu-hamburguesa-premium__main-link {
-        font-size: clamp(2.8rem, 10vw, 3.8rem) !important;
+        font-size: clamp(1.55rem, 6vw, 2.05rem) !important;
         line-height: 1.25 !important;
-        margin-bottom: 0.25rem !important;
+        margin-bottom: 0.15rem !important;
     }
 
     .menu-hamburguesa-premium__secondary-link {
-        font-size: clamp(1.2rem, 4.2vw, 1.45rem) !important;
-        margin-bottom: 0.5rem !important;
+        font-size: clamp(1rem, 3.8vw, 1.15rem) !important;
+        margin-bottom: 0.4rem !important;
     }
 }
 
@@ -3435,19 +3435,19 @@ body:has(.menu-hamburguesa-premium.show) {
     display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3) !important;
-    background: rgba(255,255,255,0.12) !important;
-    border-color: rgba(255,255,255,0.18) !important;
-    color: #fff !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
+    background: transparent !important;
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
 }
 
 #sidebar-toggle:hover,
 #sidebar-toggle:focus,
 #sidebar-toggle:active,
 #sidebar-toggle.show {
-    background: rgba(255,255,255,0.18) !important;
-    border-color: rgba(255,255,255,0.26) !important;
-    color: #fff !important;
+    background: transparent !important;
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
 }
 
 #sidebar-overlay {

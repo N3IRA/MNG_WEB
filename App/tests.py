@@ -1973,7 +1973,7 @@ class CancelacionParcialReservaPagadaTests(TestCase):
             {
                 'adultos': 4,
                 'menores': 0,
-                'modalidad': 'credito',
+                'modalidad': 'reembolso',
                 'motivo': 'Dos acompañantes no pueden viajar',
             },
         )
@@ -1991,18 +1991,21 @@ class CancelacionParcialReservaPagadaTests(TestCase):
         # Pago original intacto
         self.assertEqual(pago.monto, Decimal('600000.00'))
 
-        # Saldo a favor acreditado 100% (200.000) / penalidad 0% (0)
-        self.assertEqual(self.turista.saldo_favor, Decimal('200000.00'))
+        # Monagua no maneja saldo a favor en cuenta; genera reembolso bancario 100% (200.000) / penalidad 0% (0)
+        self.assertEqual(self.turista.saldo_favor, Decimal('0.00'))
 
         # Nota de crédito vinculada al comprobante original
         nota = NotaCredito.objects.get(reserva=reserva)
+        reembolso = Reembolso.objects.get(reserva=reserva)
         self.assertEqual(nota.pago_original_id, pago.id)
         self.assertEqual(nota.cupos_liberados, 2)
         self.assertEqual(nota.porcentaje_penalidad, Decimal('0.00'))
         self.assertEqual(nota.monto_penalidad, Decimal('0.00'))
         self.assertEqual(nota.monto_devuelto, Decimal('200000.00'))
-        self.assertEqual(nota.modalidad, 'credito')
-        self.assertEqual(nota.estado, 'procesada')
+        self.assertEqual(nota.modalidad, 'reembolso')
+        self.assertEqual(nota.estado, 'pendiente_reembolso')
+        self.assertEqual(reembolso.estado, 'pendiente')
+        self.assertEqual(reembolso.monto_reembolsado, Decimal('200000.00'))
 
         # Vista de nota de crédito accesible por el titular
         res_nc = self.client.get(reverse('ver_nota_credito', args=[nota.id]))
@@ -2054,18 +2057,20 @@ class CancelacionParcialReservaPagadaTests(TestCase):
             {
                 'adultos': 4,
                 'menores': 0,
-                'modalidad': 'credito',
+                'modalidad': 'reembolso',
             },
         )
         self.assertRedirects(res, reverse('mis_reservas_usuario'))
 
         self.turista.refresh_from_db()
         nota = NotaCredito.objects.get(reserva=reserva)
+        reembolso = Reembolso.objects.get(reserva=reserva)
 
         self.assertEqual(nota.porcentaje_penalidad, Decimal('50.00'))
         self.assertEqual(nota.monto_penalidad, Decimal('100000.00'))
         self.assertEqual(nota.monto_devuelto, Decimal('100000.00'))
-        self.assertEqual(self.turista.saldo_favor, Decimal('100000.00'))
+        self.assertEqual(self.turista.saldo_favor, Decimal('0.00'))
+        self.assertEqual(reembolso.monto_reembolsado, Decimal('100000.00'))
 
         # 1 día calendario (menos de 2 días / 48 h): 100% penalidad / 0% reembolso (No-Show)
         reserva_1d, _ = self._crear_reserva_pagada_6_personas(dias_adelante=1, referencia='PAG-PEN-100')
@@ -2084,6 +2089,25 @@ class CancelacionParcialReservaPagadaTests(TestCase):
         self.assertEqual(nota_1d.estado, 'sin_reembolso')
         self.assertFalse(Reembolso.objects.filter(reserva=reserva_1d).exists())
 
+    def test_reducir_rechaza_modalidad_credito_saldo_favor(self):
+        reserva, _ = self._crear_reserva_pagada_6_personas(dias_adelante=15, referencia='PAG-NOCRED-01')
+
+        self.client.force_login(self.turista)
+        res = self.client.post(
+            reverse('reducir_personas_reserva_pagada', args=[reserva.id]),
+            {
+                'adultos': 4,
+                'menores': 0,
+                'modalidad': 'credito',
+            },
+        )
+        self.assertRedirects(res, reverse('mis_reservas_usuario'))
+        reserva.refresh_from_db()
+        self.turista.refresh_from_db()
+        self.assertEqual(reserva.numero_adultos, 6)
+        self.assertEqual(self.turista.saldo_favor, Decimal('0.00'))
+        self.assertEqual(NotaCredito.objects.filter(reserva=reserva).count(), 0)
+
     def test_reducir_bloquea_aumentar_personas_en_reserva_pagada(self):
         reserva, _ = self._crear_reserva_pagada_6_personas(dias_adelante=15, referencia='PAG-BLK-01')
 
@@ -2093,7 +2117,7 @@ class CancelacionParcialReservaPagadaTests(TestCase):
             {
                 'adultos': 8,
                 'menores': 0,
-                'modalidad': 'credito',
+                'modalidad': 'reembolso',
             },
         )
         self.assertRedirects(res, reverse('mis_reservas_usuario'))

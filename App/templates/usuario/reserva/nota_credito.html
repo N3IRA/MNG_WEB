@@ -88,7 +88,7 @@
                                     <td class="text-end text-danger">- COP ${{ nota.monto_penalidad|floatformat:0|intcomma }}</td>
                                 </tr>
                                 <tr class="table-success">
-                                    <td class="fw-bold">Total Devuelto / Acreditado ({{ nota.get_modalidad_display }})</td>
+                                    <td class="fw-bold">Total a Reembolsar ({{ nota.get_modalidad_display }})</td>
                                     <td class="text-end fw-bold fs-6 text-success">COP ${{ nota.monto_devuelto|floatformat:0|intcomma }}</td>
                                 </tr>
                             </tbody>
@@ -98,7 +98,7 @@
                     <div class="small text-muted">
                         <strong>Política aplicada:</strong> {{ nota.politica_aplicada }}<br>
                         {% if nota.motivo %}<strong>Motivo:</strong> {{ nota.motivo }}<br>{% endif %}
-                        <span class="d-inline-block mt-2">Emitido conforme a las <a href="{% url 'terminos' %}#reembolsos" class="text-success fw-semibold text-decoration-none">Condiciones de Reembolso, Notas de Crédito y Saldo a Favor</a> de Monagua.</span>
+                        <span class="d-inline-block mt-2">Emitido conforme a las <a href="{% url 'terminos' %}#reembolsos" class="text-success fw-semibold text-decoration-none">Condiciones de Reembolso y Notas de Crédito</a> de Monagua.</span>
                     </div>
                 </div>
             </div>

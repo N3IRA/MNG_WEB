@@ -451,6 +451,27 @@ class RecuperacionClaveFlujoCompletoTestCase(TestCase):
         self.assertRedirects(r_exp, reverse('recuperar_clave'))
         self.assertNotIn('reset_otp', self.client.session)
 
+    def test_recuperar_clave_multiple_envio_un_solo_correo(self):
+        """Múltiples clics o envíos repetidos en recuperar contraseña solo envían 1 correo OTP."""
+        mail.outbox.clear()
+        cache.clear()
+        payload = {'email': 'rec_completo@monagua.test'}
+
+        r1 = self.client.post(reverse('recuperar_clave'), payload)
+        self.assertRedirects(r1, reverse('verificar_otp_clave'))
+        otp_1 = self.client.session.get('reset_otp')
+        self.assertEqual(len(mail.outbox), 1)
+
+        r2 = self.client.post(reverse('recuperar_clave'), payload)
+        self.assertRedirects(r2, reverse('verificar_otp_clave'))
+        self.assertEqual(self.client.session.get('reset_otp'), otp_1)
+        self.assertEqual(len(mail.outbox), 1)
+
+        r3 = self.client.post(reverse('recuperar_clave'), payload)
+        self.assertRedirects(r3, reverse('verificar_otp_clave'))
+        self.assertEqual(self.client.session.get('reset_otp'), otp_1)
+        self.assertEqual(len(mail.outbox), 1)
+
     def test_verificacion_otp_no_envia_segundo_correo_y_fallo_smtp_en_solicitud_limpia_sesion(self):
         from unittest.mock import patch
 

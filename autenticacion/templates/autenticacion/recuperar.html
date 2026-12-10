@@ -124,12 +124,54 @@
 
   const form = document.querySelector('form');
   const btn = document.getElementById('btn_enviar');
+  let enviando = false;
+  let safetyTimer = null;
+
+  function restaurarBoton() {
+    enviando = false;
+    if (safetyTimer) {
+      clearTimeout(safetyTimer);
+      safetyTimer = null;
+    }
+    if (btn) {
+      btn.disabled = false;
+      btn.classList.remove('disabled');
+      btn.style.pointerEvents = 'auto';
+      btn.innerHTML = 'Enviar Código de Recuperación';
+    }
+  }
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted || enviando) {
+      restaurarBoton();
+    }
+  });
+
   if (form && btn) {
-    form.addEventListener('submit', function () {
+    form.addEventListener('submit', function (e) {
+      if (enviando) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+
+      if (!form.checkValidity()) {
+        e.preventDefault();
+        form.reportValidity();
+        return false;
+      }
+
+      enviando = true;
       setTimeout(function () {
+        if (!enviando) return;
         btn.disabled = true;
+        btn.classList.add('disabled');
+        btn.style.pointerEvents = 'none';
+        btn.innerHTML =
+          '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span><span>Enviando código...</span>';
       }, 0);
-      btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status"></span>Enviando...';
+
+      safetyTimer = setTimeout(restaurarBoton, 15000);
     });
   }
 </script>

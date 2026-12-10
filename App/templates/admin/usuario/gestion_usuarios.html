@@ -559,13 +559,7 @@
                             <div class="fw-bold text-success fs-6 mb-0 text-truncate" title="COP ${{ u.total_invertido|floatformat:0|intcomma }}">
                                 COP ${{ u.total_invertido|floatformat:0|intcomma }}
                             </div>
-                            {% if u.saldo_favor and u.saldo_favor > 0 %}
-                                <small class="text-primary fw-semibold d-block text-truncate" style="font-size: 0.7rem;" title="Saldo a favor disponible">
-                                    Saldo: ${{ u.saldo_favor|floatformat:0|intcomma }}
-                                </small>
-                            {% else %}
-                                <small class="text-muted" style="font-size: 0.72rem;">Pagos aprobados</small>
-                            {% endif %}
+                            <small class="text-muted" style="font-size: 0.72rem;">Pagos aprobados</small>
                         </div>
                     </div>
                     <div class="col-6 col-sm-3">

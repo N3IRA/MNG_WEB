@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.tokens import default_token_generator
 from django.core import signing
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.core.signing import BadSignature, SignatureExpired
 from django.shortcuts import redirect, render
@@ -35,7 +36,12 @@ SESION_CLAVES_RESET = (
 
 
 def _limpiar_sesion_recuperacion(request):
-    """Elimina de la sesión todas las claves temporales del flujo de recuperación."""
+    """Elimina de la sesión y caché temporal todas las claves del flujo de recuperación."""
+    email = (request.session.get('reset_email') or '').strip().lower()
+    if email:
+        cache.delete(f"reset_otp_{email}")
+        cache.delete(f"reset_sent_{email}")
+        cache.delete(f"reset_lock_{email}")
     for clave in SESION_CLAVES_RESET:
         request.session.pop(clave, None)
 
@@ -111,25 +117,91 @@ def recuperar_clave_vista(request):
                     'desde_configuracion': desde_configuracion,
                 })
 
-            email = usuario.email
-            otp = _generar_otp_seguro()
+            email = usuario.email.strip().lower()
 
-            # Guardar en sesión
-            request.session['reset_user_id'] = usuario.id
-            request.session['reset_email'] = email
-            request.session['reset_otp'] = otp
-            request.session['reset_otp_time'] = time.time()
-            request.session['reset_otp_intentos'] = 0
+            # Comprobar si ya se envió un OTP recientemente a este correo (en sesión o caché)
+            last_email = (request.session.get('reset_email') or '').strip().lower()
+            last_otp = request.session.get('reset_otp')
+            last_otp_time = request.session.get('reset_otp_time', 0)
+            tiempo_desde_ultimo = time.time() - last_otp_time
+
+            cache_lock_key = f"reset_lock_{email}"
+            cache_otp_sent_key = f"reset_sent_{email}"
+            cache_otp_code_key = f"reset_otp_{email}"
+
+            cached_otp = cache.get(cache_otp_code_key)
+
+            # Si ya se envió un código hace menos de OTP_COOLDOWN_SEGUNDOS, reutilizarlo y redirigir
+            if (last_email == email and last_otp and tiempo_desde_ultimo < OTP_COOLDOWN_SEGUNDOS) or cached_otp:
+                active_otp = cached_otp or last_otp
+                request.session['reset_user_id'] = usuario.id
+                request.session['reset_email'] = email
+                request.session['reset_otp'] = active_otp
+                if not request.session.get('reset_otp_time'):
+                    request.session['reset_otp_time'] = time.time()
+                request.session.setdefault('reset_otp_intentos', 0)
+                request.session.modified = True
+                messages.info(request, f"Ya hemos generado y enviado un código de verificación a {email}. Por favor ingrésalo a continuación.")
+                return redirect('verificar_otp_clave')
+
+            # Bloqueo atómico para prevenir ráfagas concurrentes de peticiones simultáneas
+            lock_acquired = cache.add(cache_lock_key, True, timeout=15)
+            if not lock_acquired:
+                for _ in range(12):
+                    time.sleep(0.25)
+                    if not cache.get(cache_lock_key):
+                        break
+                active_otp = cache.get(cache_otp_code_key) or request.session.get('reset_otp')
+                if active_otp:
+                    request.session['reset_user_id'] = usuario.id
+                    request.session['reset_email'] = email
+                    request.session['reset_otp'] = active_otp
+                    if not request.session.get('reset_otp_time'):
+                        request.session['reset_otp_time'] = time.time()
+                    request.session.setdefault('reset_otp_intentos', 0)
+                    request.session.modified = True
+                    messages.info(request, f"Hemos enviado un código OTP a {email}.")
+                    return redirect('verificar_otp_clave')
 
             try:
+                # Comprobar nuevamente tras obtener el lock
+                cached_otp = cache.get(cache_otp_code_key)
+                if cached_otp:
+                    request.session['reset_user_id'] = usuario.id
+                    request.session['reset_email'] = email
+                    request.session['reset_otp'] = cached_otp
+                    if not request.session.get('reset_otp_time'):
+                        request.session['reset_otp_time'] = time.time()
+                    request.session.setdefault('reset_otp_intentos', 0)
+                    request.session.modified = True
+                    return redirect('verificar_otp_clave')
+
+                otp = _generar_otp_seguro()
+
+                # Guardar en sesión
+                request.session['reset_user_id'] = usuario.id
+                request.session['reset_email'] = email
+                request.session['reset_otp'] = otp
+                request.session['reset_otp_time'] = time.time()
+                request.session['reset_otp_intentos'] = 0
+                request.session.modified = True
+
+                # Registrar en caché con ventana de enfriamiento
+                cache.set(cache_otp_code_key, otp, timeout=OTP_COOLDOWN_SEGUNDOS)
+                cache.set(cache_otp_sent_key, True, timeout=OTP_COOLDOWN_SEGUNDOS)
+
                 _enviar_correo_otp_recuperacion(email, otp)
                 messages.info(request, f"Hemos enviado un código OTP a {email}.")
                 return redirect('verificar_otp_clave')
             except Exception:
                 logger.error("Error al enviar correo OTP de recuperación", exc_info=True)
+                cache.delete(cache_otp_code_key)
+                cache.delete(cache_otp_sent_key)
                 _limpiar_sesion_recuperacion(request)
                 messages.error(request, "No fue posible enviar el código de verificación en este momento. Intenta nuevamente más tarde.")
                 return redirect('recuperar_clave')
+            finally:
+                cache.delete(cache_lock_key)
         else:
             errores_no_campo = form.non_field_errors()
             if errores_no_campo:
@@ -240,11 +312,20 @@ def reenviar_otp_recuperar_vista(request):
         messages.error(request, 'La cuenta asociada no está activa.')
         return redirect('recuperar_clave')
 
+    email = usuario.email.strip().lower()
+    cache_lock_key = f"reset_lock_{email}"
+    cache_otp_sent_key = f"reset_sent_{email}"
+    cache_otp_code_key = f"reset_otp_{email}"
+
     last_time = request.session.get('reset_otp_time', 0)
     tiempo_transcurrido = time.time() - last_time
     if tiempo_transcurrido < OTP_COOLDOWN_SEGUNDOS:
         segundos_restantes = max(1, int(OTP_COOLDOWN_SEGUNDOS - tiempo_transcurrido))
         messages.warning(request, f'Por favor espera {segundos_restantes} segundos antes de solicitar un nuevo código.')
+        return redirect('verificar_otp_clave')
+
+    if not cache.add(cache_lock_key, True, timeout=15):
+        messages.info(request, 'Ya estamos procesando el envío de tu código. Revisa tu bandeja en unos segundos.')
         return redirect('verificar_otp_clave')
 
     nuevo_otp = _generar_otp_seguro()
@@ -254,11 +335,17 @@ def reenviar_otp_recuperar_vista(request):
     request.session.modified = True
 
     try:
+        cache.set(cache_otp_code_key, nuevo_otp, timeout=OTP_COOLDOWN_SEGUNDOS)
+        cache.set(cache_otp_sent_key, True, timeout=OTP_COOLDOWN_SEGUNDOS)
         _enviar_correo_otp_recuperacion(usuario.email, nuevo_otp)
         messages.success(request, f'Se ha enviado un nuevo código OTP a {_enmascarar_email(usuario.email)}.')
     except Exception:
         logger.error("Error reenviando OTP de recuperación", exc_info=True)
+        cache.delete(cache_otp_code_key)
+        cache.delete(cache_otp_sent_key)
         messages.error(request, 'No fue posible reenviar el código OTP en este momento. Intenta nuevamente.')
+    finally:
+        cache.delete(cache_lock_key)
 
     return redirect('verificar_otp_clave')
 

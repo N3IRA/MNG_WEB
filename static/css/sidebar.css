@@ -78,6 +78,26 @@
 
   #sidebar-toggle {
     z-index: 1085 !important;
+    background: transparent !important;
+    border: 1.5px solid #000 !important;
+    color: #000 !important;
+  }
+
+  #sidebar-toggle i {
+    color: #000 !important;
+  }
+
+  body.sidebar-open #sidebar-toggle,
+  body.sidebar-open #sidebar-toggle:hover,
+  body.sidebar-open #sidebar-toggle:focus,
+  body.sidebar-open #sidebar-toggle:active {
+    background: transparent !important;
+    border: 1.5px solid #fff !important;
+    color: #fff !important;
+  }
+
+  body.sidebar-open #sidebar-toggle i {
+    color: #fff !important;
   }
 
   #sidebar-overlay {

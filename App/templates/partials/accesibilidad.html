@@ -263,6 +263,22 @@
       left: 280px;
     }
   }
+
+  /* Arrastre libre solo en móviles (<992px) */
+  @media (max-width: 991.98px) {
+    #btnAccesibilidadMonagua {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #btnAccesibilidadMonagua.a11y-dragging {
+      transition: none !important;
+      transform: scale(1.08);
+      opacity: 0.92;
+      cursor: grabbing;
+    }
+  }
 </style>
 
 <script>
@@ -377,6 +393,16 @@
         acc.resetAll();
         setTimeout(sincronizarUI, 100);
       }
+      try {
+        localStorage.removeItem("monagua_a11y_btn_pos_mobile");
+      } catch (e) {}
+      var btnA11y = document.getElementById("btnAccesibilidadMonagua");
+      if (btnA11y) {
+        btnA11y.style.left = "";
+        btnA11y.style.top = "";
+        btnA11y.style.right = "";
+        btnA11y.style.bottom = "";
+      }
     });
 
     // Cerrar offcanvas al hacer clic fuera del panel o botón
@@ -402,4 +428,156 @@
     // Sincronizar estado inicial (por si había preferencias guardadas en localStorage)
     setTimeout(sincronizarUI, 250);
   });
+
+  // ── Arrastre libre del botón de accesibilidad (solo móviles <992px) ──
+  (function () {
+    var btn = document.getElementById("btnAccesibilidadMonagua");
+    if (!btn) return;
+
+    var STORAGE_KEY = "monagua_a11y_btn_pos_mobile";
+    var mqMobile = window.matchMedia("(max-width: 991.98px)");
+    var MARGEN = 8;
+    var UMBRAL_ARRASTRE = 6;
+
+    var arrastrando = false;
+    var seMovio = false;
+    var bloquearSiguienteClick = false;
+    var inicioX = 0;
+    var inicioY = 0;
+    var offsetX = 0;
+    var offsetY = 0;
+    var pointerActivoId = null;
+
+    function limitarDentroViewport(left, top) {
+      var rect = btn.getBoundingClientRect();
+      var ancho = rect.width || 52;
+      var alto = rect.height || 52;
+      var maxLeft = Math.max(MARGEN, window.innerWidth - ancho - MARGEN);
+      var maxTop = Math.max(MARGEN, window.innerHeight - alto - MARGEN);
+      return {
+        left: Math.min(Math.max(MARGEN, left), maxLeft),
+        top: Math.min(Math.max(MARGEN, top), maxTop),
+      };
+    }
+
+    function aplicarPosicion(left, top) {
+      var pos = limitarDentroViewport(left, top);
+      btn.style.left = pos.left + "px";
+      btn.style.top = pos.top + "px";
+      btn.style.right = "auto";
+      btn.style.bottom = "auto";
+      return pos;
+    }
+
+    function limpiarPosicionInline() {
+      btn.style.left = "";
+      btn.style.top = "";
+      btn.style.right = "";
+      btn.style.bottom = "";
+    }
+
+    function restaurarPosicionMovil() {
+      if (!mqMobile.matches) {
+        limpiarPosicionInline();
+        return;
+      }
+      try {
+        var guardado = localStorage.getItem(STORAGE_KEY);
+        if (guardado) {
+          var pos = JSON.parse(guardado);
+          if (typeof pos.left === "number" && typeof pos.top === "number") {
+            aplicarPosicion(pos.left, pos.top);
+          }
+        }
+      } catch (e) {}
+    }
+
+    btn.addEventListener("pointerdown", function (e) {
+      if (!mqMobile.matches) return;
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+
+      var rect = btn.getBoundingClientRect();
+      arrastrando = true;
+      seMovio = false;
+      pointerActivoId = e.pointerId;
+      inicioX = e.clientX;
+      inicioY = e.clientY;
+      offsetX = e.clientX - rect.left;
+      offsetY = e.clientY - rect.top;
+
+      if (btn.setPointerCapture) {
+        try {
+          btn.setPointerCapture(e.pointerId);
+        } catch (err) {}
+      }
+    });
+
+    btn.addEventListener("pointermove", function (e) {
+      if (!arrastrando || !mqMobile.matches || e.pointerId !== pointerActivoId) return;
+
+      var dx = e.clientX - inicioX;
+      var dy = e.clientY - inicioY;
+
+      if (!seMovio && Math.hypot(dx, dy) > UMBRAL_ARRASTRE) {
+        seMovio = true;
+        btn.classList.add("a11y-dragging");
+      }
+
+      if (seMovio) {
+        e.preventDefault();
+        aplicarPosicion(e.clientX - offsetX, e.clientY - offsetY);
+      }
+    });
+
+    function finalizarArrastre(e) {
+      if (!arrastrando || (pointerActivoId !== null && e.pointerId !== pointerActivoId)) return;
+
+      if (btn.releasePointerCapture && pointerActivoId !== null) {
+        try {
+          btn.releasePointerCapture(pointerActivoId);
+        } catch (err) {}
+      }
+
+      btn.classList.remove("a11y-dragging");
+
+      if (seMovio) {
+        bloquearSiguienteClick = true;
+        var rect = btn.getBoundingClientRect();
+        var posFinal = aplicarPosicion(rect.left, rect.top);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(posFinal));
+        } catch (err) {}
+        setTimeout(function () {
+          bloquearSiguienteClick = false;
+        }, 120);
+      }
+
+      arrastrando = false;
+      seMovio = false;
+      pointerActivoId = null;
+    }
+
+    btn.addEventListener("pointerup", finalizarArrastre);
+    btn.addEventListener("pointercancel", finalizarArrastre);
+
+    // Evitar que soltar tras arrastrar abra el offcanvas de accesibilidad
+    btn.addEventListener(
+      "click",
+      function (e) {
+        if (bloquearSiguienteClick) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          bloquearSiguienteClick = false;
+        }
+      },
+      true
+    );
+
+    window.addEventListener("resize", restaurarPosicionMovil);
+    if (mqMobile.addEventListener) {
+      mqMobile.addEventListener("change", restaurarPosicionMovil);
+    }
+
+    restaurarPosicionMovil();
+  })();
 </script>

@@ -35,8 +35,8 @@
       rel="stylesheet"
       href="{% static 'css/librerias/fuente_poppins.css' %}"
     />
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=2.6" />
-    <link rel="stylesheet" href="{% static 'css/sidebar.css' %}?v=2.0" />
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=2.8" />
+    <link rel="stylesheet" href="{% static 'css/sidebar.css' %}?v=2.2" />
     <script src="{% static 'js/librerias/htmx.min.js' %}"></script>
     <style>
       .btn-admin-primary {
@@ -145,14 +145,14 @@
     <!-- ── Menú de hamburguesa (solo móvil) ── -->
     <button
       id="sidebar-toggle"
-      class="btn btn-secondary position-fixed d-lg-none shadow-sm"
+      class="btn position-fixed d-lg-none shadow-sm"
       style="
         top: 15px;
         left: 15px;
         z-index: 1085;
-        background: rgba(255, 255, 255, 0.12);
-        border-color: rgba(255, 255, 255, 0.2);
-        color: #fff;
+        background: transparent;
+        border: 1.5px solid #000;
+        color: #000;
       "
       aria-label="Menú de hamburguesa"
       aria-expanded="false"

@@ -80,14 +80,17 @@ TEMPLATES = [
 WSGI_APPLICATION = 'core.wsgi.application'
 
 
-# Configuración de Base de Datos (PostgreSQL si está configurado en .env, SQLite como respaldo local)
-DB_NAME = os.environ.get('DB_NAME')
+# Configuración de Base de Datos
+DB_ENGINE = os.environ.get(
+    'DB_ENGINE',
+    'django.db.backends.sqlite3'
+)
 
-if DB_NAME:
+if DB_ENGINE == 'django.db.backends.postgresql':
     DATABASES = {
         'default': {
-            'ENGINE': os.environ.get('DB_ENGINE', 'django.db.backends.postgresql'),
-            'NAME': DB_NAME,
+            'ENGINE': DB_ENGINE,
+            'NAME': os.environ.get('DB_NAME'),
             'USER': os.environ.get('DB_USER', 'postgres'),
             'PASSWORD': os.environ.get('DB_PASSWORD', ''),
             'HOST': os.environ.get('DB_HOST', 'localhost'),
