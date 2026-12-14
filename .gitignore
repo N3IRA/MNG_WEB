@@ -17,9 +17,9 @@ db.sqlite3.pre_restore_*.bak
 media/
 staticfiles/
 
-# Django Migrations
-**/migrations/*.py
-!**/migrations/__init__.py
+# Bases de datos temporales y respaldos sueltos
+tmp*.sqlite3
+*.bak
 
 # Entornos virtuales
 .env

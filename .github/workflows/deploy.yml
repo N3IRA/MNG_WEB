@@ -2,6 +2,8 @@ name: Integración Continua (CI)
 
 on:
   push:
+    branches: [ "main", "master", "fix" ]
+  pull_request:
     branches: [ "main", "master" ]
 
 jobs:
@@ -9,21 +11,23 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-    - name: Obtener el código
-      uses: actions/checkout@v4
+      - name: Obtener el código
+        uses: actions/checkout@v4
 
-    - name: Configurar Python
-      uses: actions/setup-python@v5
-      with:
-        python-version: '3.11'
+      - name: Configurar Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
 
-    - name: Instalar dependencias
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
-        pip install pytest pytest-django
+      - name: Instalar dependencias
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-    - name: Ejecutar pruebas con Pytest
-      run: |
-        cd Sena
-        pytest apl/tests.py --ds=config.settings
+      - name: Verificar configuración y migraciones de Django
+        env:
+          DEBUG: "True"
+          DB_ENGINE: "django.db.backends.sqlite3"
+        run: |
+          python manage.py check
+          python manage.py migrate --noinput

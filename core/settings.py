@@ -1,5 +1,7 @@
+import importlib.util
 import os
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 # Cargar variables de entorno usando django-environ o python-dotenv
 try:
@@ -21,9 +23,24 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-$v(prxi2pmb4!#_1m14jqku+xgtqfc+^2_wyshu#6afow+$7ap')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+DEBUG = os.environ.get('DEBUG', 'True').strip().lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('ALLOWED_HOSTS', '*').split(',') if h.strip()]
+
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in os.environ.get(
+        'CSRF_TRUSTED_ORIGINS',
+        'http://localhost:8000,http://127.0.0.1:8000,https://*.onrender.com'
+    ).split(',') if o.strip()
+]
+
+RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME', '').strip()
+if RENDER_EXTERNAL_HOSTNAME:
+    if '*' not in ALLOWED_HOSTS and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+        ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    _render_origin = f'https://{RENDER_EXTERNAL_HOSTNAME}'
+    if _render_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_render_origin)
 
 
 
@@ -46,8 +63,11 @@ INSTALLED_APPS = [
     'autenticacion',
 ]
 
+HAS_WHITENOISE = importlib.util.find_spec('whitenoise') is not None
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    *(['whitenoise.middleware.WhiteNoiseMiddleware'] if HAS_WHITENOISE else []),
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -80,13 +100,35 @@ TEMPLATES = [
 WSGI_APPLICATION = 'core.wsgi.application'
 
 
-# Configuración de Base de Datos
+# Configuración de Base de Datos (soporta DATABASE_URL de Render, DB_ENGINE de Docker y SQLite local)
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 DB_ENGINE = os.environ.get(
     'DB_ENGINE',
     'django.db.backends.sqlite3'
 )
 
-if DB_ENGINE == 'django.db.backends.postgresql':
+if DATABASE_URL:
+    _parsed_db = urlparse(DATABASE_URL)
+    if _parsed_db.scheme in ('postgres', 'postgresql', 'pgsql'):
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.postgresql',
+                'NAME': unquote(_parsed_db.path.lstrip('/')),
+                'USER': unquote(_parsed_db.username or ''),
+                'PASSWORD': unquote(_parsed_db.password or ''),
+                'HOST': _parsed_db.hostname or 'localhost',
+                'PORT': str(_parsed_db.port or 5432),
+                'CONN_MAX_AGE': 600,
+            }
+        }
+    else:
+        DATABASES = {
+            'default': {
+                'ENGINE': 'django.db.backends.sqlite3',
+                'NAME': BASE_DIR / 'db.sqlite3',
+            }
+        }
+elif DB_ENGINE == 'django.db.backends.postgresql':
     DATABASES = {
         'default': {
             'ENGINE': DB_ENGINE,
@@ -146,7 +188,7 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
 STATICFILES_DIRS = [
     BASE_DIR / 'static',
 ]
@@ -205,17 +247,22 @@ SECURE_BROWSER_XSS_FILTER = True
 # Política de Referrer para no filtrar información sensible a sitios externos
 SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
 
+# Soporte para proxy inverso TLS (Render, Nginx, etc.) evitando bucles de redirección
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+
 # Configuraciones que solo deben aplicarse en producción para no romper el desarrollo local
 if not DEBUG:
-    # Redirección obligatoria a HTTPS
-    SECURE_SSL_REDIRECT = True
-    
-    # HTTP Strict Transport Security (HSTS)
-    SECURE_HSTS_SECONDS = 31536000  # 1 año
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
-    
-    # Cookies de sesión y CSRF solo por HTTPS
-    SESSION_COOKIE_SECURE = True
-    CSRF_COOKIE_SECURE = True
+    _default_ssl_redirect = 'True' if os.environ.get('RENDER') else 'False'
+    SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', _default_ssl_redirect).strip().lower() in ('true', '1', 'yes')
+
+    if SECURE_SSL_REDIRECT:
+        # HTTP Strict Transport Security (HSTS)
+        SECURE_HSTS_SECONDS = 31536000  # 1 año
+        SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+        SECURE_HSTS_PRELOAD = True
+
+    # Cookies de sesión y CSRF solo por HTTPS cuando SSL está activo
+    SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT
+    CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT
 

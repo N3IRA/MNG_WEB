@@ -1,0 +1,57 @@
+# ==============================================================================
+# .dockerignore - MNG_WEB (Monagua Turismo)
+# IMPORTANTE: NO excluir "backup/" porque es un paquete Python de la aplicación
+# ==============================================================================
+
+# Control de Versiones Git
+.git/
+.gitignore
+.gitattributes
+.github/
+
+# Archivos compilados y temporales de Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.pyc
+*.pyo
+*.pyd
+
+# Entornos virtuales locales
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Bases de datos locales SQLite y archivos de volcado (sin excluir el módulo backup/)
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3*.bak
+*.bak
+*.dump
+
+# Archivos estáticos generados y logs locales
+staticfiles/
+*.log
+
+# Configuraciones de editores y SO
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Archivos auxiliares
+.env
+.dockerignore
+.dockerignore.txt
+Dockerfile.txt
+docker-compose*.yml
+README.md
