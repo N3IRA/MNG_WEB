@@ -64,6 +64,7 @@ INSTALLED_APPS = [
 ]
 
 HAS_WHITENOISE = importlib.util.find_spec('whitenoise') is not None
+WHITENOISE_USE_FINDERS = True
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
