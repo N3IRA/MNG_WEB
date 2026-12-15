@@ -11,26 +11,6 @@ class Migration(migrations.Migration):
         ('App', '0003_alter_reserva_estado_cancelacion'),
     ]
 
-    operations = [
-        migrations.CreateModel(
-            name='ModificacionReserva',
-            fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('adultos_anteriores', models.PositiveSmallIntegerField()),
-                ('adultos_nuevos', models.PositiveSmallIntegerField()),
-                ('menores_anteriores', models.PositiveSmallIntegerField()),
-                ('menores_nuevos', models.PositiveSmallIntegerField()),
-                ('monto_anterior', models.DecimalField(decimal_places=2, max_digits=12)),
-                ('monto_nuevo', models.DecimalField(decimal_places=2, max_digits=12)),
-                ('motivo', models.TextField(blank=True)),
-                ('realizado_por_admin', models.BooleanField(default=False)),
-                ('fecha_modificacion', models.DateTimeField(auto_now_add=True)),
-                ('reserva', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='modificaciones_personas', to='App.reserva')),
-                ('usuario', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, related_name='modificaciones_reserva', to=settings.AUTH_USER_MODEL)),
-            ],
-            options={
-                'db_table': 'modificacion_reserva',
-                'ordering': ['-fecha_modificacion'],
-            },
-        ),
-    ]
+    # ModificacionReserva ya fue creada en 0001_initial.
+    # Se mantiene esta migración vacía para preservar la cadena 0003 -> 0004 -> 0005.
+    operations = []
