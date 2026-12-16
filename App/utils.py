@@ -508,7 +508,7 @@ def plantilla_pago_aprobado_html(
     ref_fila = f"""
     <tr style="border-bottom: 1px solid #edf2f0;">
         <td style="padding: 10px 0; color: #718096;">Referencia de Pago</td>
-        <td style="padding: 10px 0; text-align: right; color: #1a202c; font-weight: 500;">{referencia}</td>
+        <td style="padding: 10px 0; text-align: right, color: #1a202c; font-weight: 500;">{referencia}</td>
     </tr>
     """ if referencia else ""
 
@@ -639,7 +639,7 @@ def plantilla_pago_rechazado_html(
                             <td style="padding: 7px 0; color: #718096;">Reserva</td>
                             <td style="padding: 7px 0; text-align: right; font-weight: 600; color: #1a202c;">#{reserva_id} - {paquete}</td>
                         </tr>
-                        {f'<tr style="border-bottom: 1px solid #edf2f7;"><td style="padding: 7px 0; color: #718096;">Fecha de Salida</td><td style="padding: 7px 0; text-align: right; color: #1a202c;">{fecha}</td></tr>' if fecha else ''}
+                        {f'<tr style="border-bottom: 1px solid #edf2f7;"><td style="padding: 7px 0; color: #718096;">Fecha de Salida</td><td style="padding: 7px 0; text-align: right, color: #1a202c;">{fecha}</td></tr>' if fecha else ''}
                         <tr>
                             <td style="padding: 7px 0; color: #718096;">Monto Requerido</td>
                             <td style="padding: 7px 0; text-align: right; font-weight: 700; color: #c53030;">{monto_txt}</td>
@@ -657,7 +657,7 @@ def plantilla_pago_rechazado_html(
                     </a>
                 </div>
 
-                <div style="text-align: center; font-size: 12px; color: #718096; margin-top: 20px;">
+                <div style="text-align: center, font-size: 12px; color: #718096; margin-top: 20px;">
                     ¿Tienes dudas o ya realizaste la transferencia? Responde directamente a este correo para ayudarte.
                 </div>
             </div>
@@ -994,27 +994,37 @@ def notificar_administradores(mensaje, tipo="Sistema", prioridad="media", reserv
 
 
 def normalizar_texto_unico(valor):
-    """Colapsa espacios múltiples y recorta extremos para comparaciones de unicidad."""
+    """Colapsa espacios múltiples y recorta extremos para conservar el texto limpio."""
     import re
     return re.sub(r'\s+', ' ', str(valor or '').strip())
+
+
+def normalizar_texto_comparacion(valor):
+    """Genera una clave insensible a mayúsculas, espacios y caracteres diacríticos."""
+    import unicodedata
+
+    texto = normalizar_texto_unico(valor)
+    texto = unicodedata.normalize('NFKD', texto)
+    texto = ''.join(caracter for caracter in texto if not unicodedata.combining(caracter))
+    return texto.casefold()
 
 
 def validar_valor_unico_normalizado(model_cls, valor, instance=None, field_name='nombre', mensaje=None):
     """
     Valida que no exista otro registro en `model_cls` con el mismo valor en `field_name`
-    ignorando mayúsculas/minúsculas y espacios múltiples.
+    ignorando mayúsculas/minúsculas, espacios múltiples y caracteres diacríticos.
     Retorna el valor limpio o lanza ValidationError.
     """
     from django.core.exceptions import ValidationError
 
     texto_limpio = normalizar_texto_unico(valor)
-    objetivo = texto_limpio.casefold()
+    objetivo = normalizar_texto_comparacion(texto_limpio)
     qs = model_cls.objects.all()
     if instance is not None and getattr(instance, 'pk', None):
         qs = qs.exclude(pk=instance.pk)
 
     for existente in qs.values_list(field_name, flat=True):
-        if normalizar_texto_unico(existente).casefold() == objetivo:
+        if normalizar_texto_comparacion(existente) == objetivo:
             raise ValidationError(mensaje or f"Ya existe un registro con este valor en {field_name}.")
 
     return texto_limpio

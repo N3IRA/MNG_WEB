@@ -4,6 +4,7 @@ from django.forms import ModelForm
 import re
 from datetime import date
 from App.models import Promocion, Paquete
+from App.utils import validar_valor_unico_normalizado
 
 
 class PromocionForm(ModelForm):
@@ -71,7 +72,13 @@ class PromocionForm(ModelForm):
         nombre = str(self.cleaned_data.get('nombre', '')).strip()
         if not re.search(r'[a-zA-ZáéíóúÁÉÍÓÚñÑ]', nombre):
             raise ValidationError("El nombre de la promoción debe contener letras.")
-        return nombre
+        return validar_valor_unico_normalizado(
+            Promocion,
+            nombre,
+            instance=self.instance,
+            field_name='nombre',
+            mensaje="Ya existe una promoción con este nombre. Utiliza un nombre diferente.",
+        )
 
     def clean_codigo_promocion(self):
         codigo = str(self.cleaned_data.get('codigo_promocion', '')).strip().upper()
