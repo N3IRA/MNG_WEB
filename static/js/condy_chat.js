@@ -1,4 +1,6 @@
-document.addEventListener("DOMContentLoaded", function () {
+(function () {
+function initCondyChat() {
+  if (document.body && document.body.dataset.condyChatReady === 'true') return;
   const mascotContainer = document.getElementById("condor-mascot-container");
   const btnOpen = mascotContainer || document.getElementById("condor-img") || document.getElementById("condy-chat-btn");
   const btnClose = document.getElementById("condy-chat-close");
@@ -14,6 +16,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (!chatWindow || !messagesContainer || !input || !btnSend || !optionsContainer) {
     return;
+  }
+  if (document.body) {
+    document.body.dataset.condyChatReady = 'true';
   }
   
   let isFirstOpen = true;
@@ -681,4 +686,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     return cookieValue;
   }
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCondyChat);
+} else {
+  initCondyChat();
+}
+})();

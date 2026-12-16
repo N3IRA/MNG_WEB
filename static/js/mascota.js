@@ -1,44 +1,41 @@
-document.addEventListener("DOMContentLoaded", function() {
-    const condorImg = document.getElementById('condor-img');
-    
-    // Total frames available in the mascota folder (0 to 3)
-    const totalFrames = 4;
-    let currentFrame = 0;
+(function () {
+    function initMascotaCondy() {
+        const mascot = document.getElementById('condor-mascot-container');
+        const condorImg = document.getElementById('condor-img');
+        if (!mascot || !condorImg) return;
 
-    window.addEventListener('scroll', function() {
-        // Calculate scroll percentage
-        const scrollTop = window.scrollY || document.documentElement.scrollTop;
-        const maxScroll = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-        
-        let scrollPercent = 0;
-        if (maxScroll > 0) {
-            scrollPercent = scrollTop / maxScroll;
-        }
+        condorImg.classList.add('condor-bounce');
 
-        // Determine which frame to show based on scroll percentage
-        let frameIndex = Math.floor(scrollPercent * totalFrames);
-        
-        // Prevent going out of bounds
-        if (frameIndex >= totalFrames) {
-            frameIndex = totalFrames - 1;
-        }
-        
-        // Only update src if the frame has actually changed
-        if (frameIndex !== currentFrame) {
-            currentFrame = frameIndex;
-            // Assuming static path mapping is standard, 
-            // the root of your static folder translates to /static/
-            condorImg.src = '/static/img/mascota/condor' + currentFrame + '.webp';
-        }
-    });
-});
+        const totalFrames = 4;
+        let currentFrame = 0;
 
-document.addEventListener("DOMContentLoaded", function() {
-    const mascot = document.getElementById('condor-mascot-container');
-    const img = document.getElementById('condor-img');
-    
-    if (!mascot || !img) return;
+        window.addEventListener('scroll', function () {
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            const maxScroll = document.documentElement.scrollHeight - document.documentElement.clientHeight;
 
-    // Activate bouncing animation
-    img.classList.add('condor-bounce');
-});
+            let scrollPercent = 0;
+            if (maxScroll > 0) {
+                scrollPercent = scrollTop / maxScroll;
+            }
+
+            let frameIndex = Math.floor(scrollPercent * totalFrames);
+            if (frameIndex >= totalFrames) {
+                frameIndex = totalFrames - 1;
+            }
+            if (frameIndex < 0) {
+                frameIndex = 0;
+            }
+
+            if (frameIndex !== currentFrame) {
+                currentFrame = frameIndex;
+                condorImg.src = '/static/img/mascota/condor' + currentFrame + '.webp';
+            }
+        }, { passive: true });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initMascotaCondy);
+    } else {
+        initMascotaCondy();
+    }
+})();

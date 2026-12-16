@@ -4,7 +4,7 @@
 <div id="condor-mascot-container" class="position-fixed" role="button" tabindex="0" title="Hablar con Cóndy, asistente virtual de Monagua" aria-label="Abrir asistente virtual Cóndy" aria-expanded="false" aria-controls="condy-chat-window">
     <!-- Condor Mascot Image -->
     <div class="condor-avatar-wrapper position-relative d-inline-block">
-        <img id="condor-img" src="{% static 'img/mascota/condor0.webp' %}" alt="Cóndy Asistente Virtual" width="85" height="85" class="transition-all d-block">
+        <img id="condor-img" src="{% static 'img/mascota/condor0.webp' %}" alt="Cóndy Asistente Virtual" width="82" height="82" class="transition-all d-block">
         <!-- Label badge -->
         <span class="condor-name-badge badge rounded-pill bg-success border border-light shadow-sm">
             Cóndy
@@ -15,12 +15,12 @@
 <!-- Ventana de Chat de Condy -->
 <div id="condy-chat-window" class="condy-chat-window shadow-lg rounded-4 overflow-hidden d-none d-flex flex-column position-fixed" role="dialog" aria-modal="false" aria-labelledby="condy-chat-title">
     <!-- Header -->
-    <div class="condy-chat-header d-flex justify-content-between align-items-center p-3 text-white">
+    <div class="condy-chat-header d-flex justify-content-between align-items-center p-2 px-3 py-sm-3 text-white">
         <div class="d-flex align-items-center gap-2 min-w-0">
-            <i class="fa-solid fa-robot fs-5 flex-shrink-0" aria-hidden="true"></i>
+            <i class="bi bi-robot fs-5 flex-shrink-0" aria-hidden="true"></i>
             <div class="min-w-0">
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <h6 class="mb-0 fw-bold text-truncate" id="condy-chat-title">Cóndy - Asistente</h6>
+                    <h6 class="mb-0 fw-bold text-truncate text-white" id="condy-chat-title">Cóndy - Asistente</h6>
                     <span id="condy-status-badge" class="badge rounded-pill px-2 shadow-sm flex-shrink-0" style="font-size: 0.65rem; background-color: #28a745; color: #fff;">
                         ● En línea
                     </span>
@@ -29,10 +29,10 @@
         </div>
         <div class="d-flex align-items-center gap-1 flex-shrink-0">
             <button id="condy-chat-clear" type="button" class="btn btn-sm text-white border-0 p-1" title="Reiniciar conversación" aria-label="Reiniciar conversación">
-                <i class="bi bi-arrow-clockwise fs-5"></i>
+                <i class="bi bi-arrow-clockwise fs-5" aria-hidden="true"></i>
             </button>
             <button id="condy-chat-close" type="button" class="btn btn-sm text-white border-0 p-1" title="Cerrar asistente virtual" aria-label="Cerrar chat de asistente virtual">
-                <i class="fa-solid fa-xmark fs-5"></i>
+                <i class="bi bi-x-lg fs-6" aria-hidden="true"></i>
             </button>
         </div>
     </div>
@@ -49,20 +49,28 @@
     <div class="condy-chat-input p-2 p-sm-3 border-top bg-light d-flex align-items-center gap-2">
         <input type="text" id="condy-chat-input-text" class="form-control rounded-pill" placeholder="Escribe un mensaje..." title="Escribe un mensaje para Cóndy" aria-label="Mensaje para el asistente virtual">
         <button id="condy-chat-send" type="button" class="btn rounded-circle text-white condy-send-btn d-flex align-items-center justify-content-center flex-shrink-0" title="Enviar mensaje" aria-label="Enviar mensaje al asistente" disabled>
-            <i class="fa-solid fa-paper-plane"></i>
+            <i class="bi bi-send-fill" aria-hidden="true"></i>
         </button>
     </div>
 </div>
-<script src="{% static 'js/mascota.js' %}?v=3" defer></script>
+<script src="{% static 'js/mascota.js' %}?v=4" defer></script>
 
 <style>
 #condor-mascot-container {
-    bottom: 24px;
-    right: 24px;
-    left: auto;
-    z-index: 1050;
+    position: fixed !important;
+    bottom: 20px !important;
+    right: 20px !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: 1066 !important;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    width: auto !important;
+    height: auto !important;
     cursor: pointer;
-    transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.25s ease, visibility 0.25s ease;
+    transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
 }
 
 .condor-name-badge {
@@ -71,59 +79,122 @@
     left: 0;
     font-size: 0.7rem;
     pointer-events: none;
+    z-index: 2;
 }
 
 #condor-img {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
     width: 82px !important;
     height: 82px !important;
+    object-fit: contain;
     transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     cursor: pointer;
-    filter: drop-shadow(0 8px 16px rgba(0,0,0,0.3));
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.3));
 }
+
 #condor-img:hover {
     transform: scale(1.12) rotate(5deg);
 }
+
 .condor-bounce {
     animation: condorBounce 2.5s infinite ease-in-out;
 }
+
 @keyframes condorBounce {
     0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-8px); }
+    50% { transform: translateY(-7px); }
 }
 
 #condy-chat-window {
-    bottom: 118px;
-    right: 24px;
-    left: auto;
-    z-index: 1065;
+    bottom: 112px !important;
+    right: 20px !important;
+    left: auto !important;
+    top: auto !important;
+    z-index: 1065 !important;
 }
 
-@media (max-width: 576px) {
+@media (max-width: 768px) {
     #condor-mascot-container {
-        bottom: 16px;
-        right: 16px;
+        bottom: 14px !important;
+        right: 14px !important;
+        left: auto !important;
+        top: auto !important;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
     }
     #condor-img {
-        width: 64px !important;
-        height: 64px !important;
-    }
-    body.condy-chat-open #condor-mascot-container {
-        opacity: 0 !important;
-        visibility: hidden !important;
-        pointer-events: none !important;
+        width: 66px !important;
+        height: 66px !important;
     }
     #condy-chat-window {
         left: 12px !important;
         right: 12px !important;
-        bottom: 12px !important;
+        bottom: 88px !important;
         top: auto !important;
         width: auto !important;
-        max-width: none !important;
-        height: min(500px, calc(100vh - 24px)) !important;
-        height: min(500px, calc(100dvh - 24px)) !important;
-        max-height: calc(100vh - 24px) !important;
-        max-height: calc(100dvh - 24px) !important;
+        max-width: calc(100vw - 24px) !important;
+        height: min(440px, calc(100vh - 154px)) !important;
+        height: min(440px, calc(100dvh - 154px)) !important;
+        max-height: calc(100vh - 154px) !important;
+        max-height: calc(100dvh - 154px) !important;
         border-radius: 16px !important;
+    }
+}
+
+@media (max-width: 576px) {
+    #condor-mascot-container {
+        bottom: 12px !important;
+        right: 12px !important;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
+    }
+    #condor-img {
+        width: 62px !important;
+        height: 62px !important;
+    }
+    .condor-name-badge {
+        font-size: 0.65rem;
+        padding: 0.2em 0.5em;
+    }
+    #condy-chat-window {
+        left: 10px !important;
+        right: 10px !important;
+        bottom: 82px !important;
+        top: auto !important;
+        width: auto !important;
+        max-width: calc(100vw - 20px) !important;
+        height: min(430px, calc(100vh - 146px)) !important;
+        height: min(430px, calc(100dvh - 146px)) !important;
+        max-height: calc(100vh - 146px) !important;
+        max-height: calc(100dvh - 146px) !important;
+        border-radius: 16px !important;
+    }
+}
+
+@media (max-height: 520px) {
+    #condor-mascot-container {
+        bottom: 8px !important;
+        right: 10px !important;
+        display: block !important;
+        visibility: visible !important;
+        opacity: 1 !important;
+    }
+    #condor-img {
+        width: 50px !important;
+        height: 50px !important;
+    }
+    #condy-chat-window {
+        bottom: 64px !important;
+        height: calc(100vh - 74px) !important;
+        height: calc(100dvh - 74px) !important;
+        max-height: calc(100vh - 74px) !important;
+        max-height: calc(100dvh - 74px) !important;
     }
 }
 </style>

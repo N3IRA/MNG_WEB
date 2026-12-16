@@ -292,11 +292,28 @@
   outline-offset: 2px;
 }
 
-/* Responsividad para móviles y pantallas pequeñas */
+/* Responsividad para tablets y móviles: ventana siempre encima de Cóndy sin ocultarlo */
+@media (max-width: 768px) {
+  .condy-chat-window,
+  #condy-chat-window {
+    left: 12px !important;
+    right: 12px !important;
+    bottom: 88px !important;
+    top: auto !important;
+    width: auto !important;
+    max-width: calc(100vw - 24px) !important;
+    height: min(440px, calc(100vh - 154px)) !important;
+    height: min(440px, calc(100dvh - 154px)) !important;
+    max-height: calc(100vh - 154px) !important;
+    max-height: calc(100dvh - 154px) !important;
+    border-radius: 16px !important;
+  }
+}
+
 @media (max-width: 576px) {
   .condy-chat-widget {
-    left: 12px;
-    right: 12px;
+    left: 10px;
+    right: 10px;
     bottom: 12px;
     width: auto;
     max-width: none;
@@ -306,16 +323,16 @@
 
   .condy-chat-window,
   #condy-chat-window {
-    left: 12px !important;
-    right: 12px !important;
-    bottom: 12px !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 82px !important;
     top: auto !important;
     width: auto !important;
-    max-width: none !important;
-    height: min(500px, calc(100vh - 24px)) !important;
-    height: min(500px, calc(100dvh - 24px)) !important;
-    max-height: calc(100vh - 24px) !important;
-    max-height: calc(100dvh - 24px) !important;
+    max-width: calc(100vw - 20px) !important;
+    height: min(430px, calc(100vh - 146px)) !important;
+    height: min(430px, calc(100dvh - 146px)) !important;
+    max-height: calc(100vh - 146px) !important;
+    max-height: calc(100dvh - 146px) !important;
     border-radius: 16px !important;
   }
 
@@ -328,7 +345,7 @@
 
   .condy-chat-options,
   #condy-chat-options {
-    max-height: 100px;
+    max-height: 96px;
   }
 
   #condy-chat-input-text {
@@ -340,15 +357,15 @@
 @media (max-height: 520px) {
   .condy-chat-window,
   #condy-chat-window {
-    bottom: 8px !important;
-    height: calc(100vh - 16px) !important;
-    height: calc(100dvh - 16px) !important;
-    max-height: calc(100vh - 16px) !important;
-    max-height: calc(100dvh - 16px) !important;
+    bottom: 64px !important;
+    height: calc(100vh - 74px) !important;
+    height: calc(100dvh - 74px) !important;
+    max-height: calc(100vh - 74px) !important;
+    max-height: calc(100dvh - 74px) !important;
   }
 
   .condy-chat-options,
   #condy-chat-options {
-    max-height: 76px;
+    max-height: 72px;
   }
 }

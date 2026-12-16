@@ -20,8 +20,9 @@
       href="{% static 'css/librerias/fuente_poppins.css' %}"
     />
 
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=2.8" />
-    <link rel="stylesheet" href="{% static 'css/sidebar.css' %}?v=2.2" />
+    <link rel="stylesheet" href="{% static 'css/styles.css' %}?v=2.9" />
+    <link rel="stylesheet" href="{% static 'css/sidebar.css' %}?v=2.3" />
+    <link rel="stylesheet" href="{% static 'css/condy_chat.css' %}?v=4" />
     <style>
       /* Estados de Alta Visibilidad: Activa / Activo / Confirmada (#198754) */
       .badge.bg-success:not(.bg-opacity-10):not(.bg-opacity-25),
@@ -73,6 +74,9 @@
       {% include 'partials/aside-turista.html' %}
     {% endif %}
     {% include 'partials/accesibilidad.html' %}
+    {% if not user.is_authenticated or not user.es_admin %}
+      {% include 'partials/mascota.html' %}
+    {% endif %}
     {% if user.is_authenticated %}
       {% include 'partials/notificacion/notificaciones.html' %}
     {% endif %}
@@ -124,6 +128,9 @@
     </script>
     {% block extra_js %}{% endblock %}
     {% include 'partials/bitacora/bitacora.html' %}
+    {% if not user.is_authenticated or not user.es_admin %}
+      <script src="{% static 'js/condy_chat.js' %}?v=4"></script>
+    {% endif %}
 
     <script>
       (function () {
