@@ -116,7 +116,8 @@
 }
 
 body.sidebar-open #btnAccesibilidadMonagua,
-body.sidebar-open .condy-chat-widget {
+body.sidebar-open .condy-chat-widget,
+body.sidebar-open #condy-chat-window {
   z-index: 1020 !important;
   opacity: 0 !important;
   visibility: hidden !important;

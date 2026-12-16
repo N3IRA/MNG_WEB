@@ -209,11 +209,30 @@ def mis_calificaciones(request):
         promedio=Avg('puntaje_estrellas')
     )
 
-    promedio_val = round(estadisticas['promedio'], 1) if estadisticas['promedio'] else 0
+    total_publicas = estadisticas['total'] or 0
+    promedio_val = round(float(estadisticas['promedio']), 1) if estadisticas['promedio'] else 0.0
+
+    # Calcular estrellas exactas del promedio (fill, half, empty)
+    estrellas_promedio = []
+    for pos in range(1, 6):
+        if promedio_val >= pos - 0.2:
+            estrellas_promedio.append('fill')
+        elif promedio_val >= pos - 0.7:
+            estrellas_promedio.append('half')
+        else:
+            estrellas_promedio.append('empty')
 
     distribucion = {}
-    for i in range(1, 6):
-        distribucion[i] = Calificacion.objects.filter(visible=True, puntaje_estrellas=i).count()
+    distribucion_barras = []
+    for i in range(5, 0, -1):
+        cantidad = Calificacion.objects.filter(visible=True, puntaje_estrellas=i).count()
+        distribucion[i] = cantidad
+        porcentaje = round((cantidad / total_publicas) * 100) if total_publicas > 0 else 0
+        distribucion_barras.append({
+            'estrellas': i,
+            'cantidad': cantidad,
+            'porcentaje': porcentaje,
+        })
 
     context = {
         'titulo': 'Calificaciones — Monagua',
@@ -221,10 +240,12 @@ def mis_calificaciones(request):
         'mis_calificaciones': mis_calificaciones_qs,
         'calificaciones_publicas': calificaciones_publicas_qs,
         'stats': {
-            'total': estadisticas['total'] or 0,
+            'total': total_publicas,
             'promedio': promedio_val,
         },
+        'estrellas_promedio': estrellas_promedio,
         'distribucion': distribucion,
+        'distribucion_barras': distribucion_barras,
     }
 
     return render(request, 'usuario/calificacion/calificacion.html', context)

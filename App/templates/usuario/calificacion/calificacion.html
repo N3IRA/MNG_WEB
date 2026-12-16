@@ -13,29 +13,37 @@
   </div>
 
   {% if stats.total %}
-  <div class="card border-0 shadow-sm rounded-4 mb-5">
+  <div class="card border border-success border-opacity-50 border-start border-4 shadow-sm rounded-4 mb-5 bg-white">
     <div class="card-body p-4">
       <div class="row align-items-center g-4">
-        <div class="col-12 col-md-3 text-center border-end" title="Calificación promedio general de la comunidad Monagua">
-          <div class="display-4 fw-bold text-success">{{ stats.promedio|floatformat:1 }}</div>
-          <div class="text-warning fs-5 my-1">
-            <i class="bi bi-star-fill"></i>
-            <i class="bi bi-star-fill"></i>
-            <i class="bi bi-star-fill"></i>
-            <i class="bi bi-star-fill"></i>
-            <i class="bi bi-star-fill"></i>
+        <div class="col-12 col-md-3 text-center border-md-end" title="Calificación promedio general de la comunidad Monagua">
+          <span class="badge bg-success bg-opacity-10 text-success rounded-pill px-3 py-1 mb-2 small fw-semibold">
+            Calificación Promedio
+          </span>
+          <div class="display-4 fw-bold text-success lh-1">{{ stats.promedio|floatformat:1 }}</div>
+          <div class="text-warning fs-5 my-2" aria-label="Promedio de {{ stats.promedio|floatformat:1 }} sobre 5 estrellas">
+            {% for tipo_estrella in estrellas_promedio %}
+              {% if tipo_estrella == 'fill' %}
+                <i class="bi bi-star-fill"></i>
+              {% elif tipo_estrella == 'half' %}
+                <i class="bi bi-star-half"></i>
+              {% else %}
+                <i class="bi bi-star text-muted opacity-50"></i>
+              {% endif %}
+            {% endfor %}
           </div>
-          <small class="text-muted">{{ stats.total }} calificación{{ stats.total|pluralize:"es" }}</small>
+          <small class="text-muted fw-medium">{{ stats.total }} calificación{{ stats.total|pluralize:"es" }}</small>
         </div>
         <div class="col-12 col-md-9">
-          {% for i in "54321" %}
-          <div class="d-flex align-items-center gap-2 mb-1" title="Calificaciones con {{ i }} estrella{% if i != '1' %}s{% endif %}">
-            <span class="text-muted small">{{ i }}</span>
-            <i class="bi bi-star-fill text-warning"></i>
-            <div class="flex-grow-1 bg-light rounded-pill overflow-hidden">
-              <div class="bg-success rounded-pill h-100" id="bar-{{ i }}"></div>
+          {% for item in distribucion_barras %}
+          <div class="d-flex align-items-center gap-2 mb-2" title="{{ item.cantidad }} calificación{{ item.cantidad|pluralize:'es' }} con {{ item.estrellas }} estrella{{ item.estrellas|pluralize:'s' }} ({{ item.porcentaje }}%)">
+            <span class="text-dark fw-semibold small text-end" style="width: 14px;">{{ item.estrellas }}</span>
+            <i class="bi bi-star-fill text-warning flex-shrink-0"></i>
+            <div class="progress flex-grow-1 bg-success bg-opacity-10 rounded-pill border border-success border-opacity-25" style="height: 12px;">
+              <div class="progress-bar bg-success rounded-pill" id="bar-{{ item.estrellas }}" role="progressbar" style="width: {{ item.porcentaje }}%; background-color: #198754 !important;" aria-valuenow="{{ item.porcentaje }}" aria-valuemin="0" aria-valuemax="100"></div>
             </div>
-            <span class="text-muted small" id="cnt-{{ i }}">0</span>
+            <span class="text-dark fw-semibold small text-end" id="cnt-{{ item.estrellas }}" style="min-width: 24px;">{{ item.cantidad }}</span>
+            <span class="text-muted small text-end" style="min-width: 38px;">({{ item.porcentaje }}%)</span>
           </div>
           {% endfor %}
         </div>

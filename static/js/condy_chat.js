@@ -1,8 +1,11 @@
-document.addEventListener("DOMContentLoaded", function () {
-  const btnOpen = document.getElementById("condor-img"); // Usar la imagen de la mascota
+(function () {
+function initCondyChat() {
+  if (document.body && document.body.dataset.condyChatReady === 'true') return;
+  const mascotContainer = document.getElementById("condor-mascot-container");
+  const btnOpen = mascotContainer || document.getElementById("condor-img") || document.getElementById("condy-chat-btn");
   const btnClose = document.getElementById("condy-chat-close");
   const btnClear = document.getElementById("condy-chat-clear");
-  const window = document.getElementById("condy-chat-window");
+  const chatWindow = document.getElementById("condy-chat-window");
   const messagesContainer = document.getElementById("condy-chat-messages");
   const input = document.getElementById("condy-chat-input-text");
   const btnSend = document.getElementById("condy-chat-send");
@@ -10,6 +13,13 @@ document.addEventListener("DOMContentLoaded", function () {
   const bubble = document.getElementById('condor-speech-bubble');
   const statusBadge = document.getElementById('condy-status-badge');
   const statusDesc = document.getElementById('condy-status-desc');
+
+  if (!chatWindow || !messagesContainer || !input || !btnSend || !optionsContainer) {
+    return;
+  }
+  if (document.body) {
+    document.body.dataset.condyChatReady = 'true';
+  }
   
   let isFirstOpen = true;
   let forzarModoOffline = false; // Modo de presentación / simulación sin internet
@@ -108,6 +118,13 @@ document.addEventListener("DOMContentLoaded", function () {
           e.stopPropagation();
           toggleChat();
       });
+      btnOpen.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleChat();
+          }
+      });
   }
   
   if (btnClose) {
@@ -125,7 +142,7 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !window.classList.contains("d-none")) {
+      if (e.key === "Escape" && !chatWindow.classList.contains("d-none")) {
           toggleChat(false);
       }
   });
@@ -141,11 +158,13 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function toggleChat(forceState = null) {
-    const isHidden = window.classList.contains("d-none");
+    const isHidden = chatWindow.classList.contains("d-none");
     const willShow = forceState !== null ? forceState : isHidden;
     
     if (willShow) {
-      window.classList.remove("d-none");
+      chatWindow.classList.remove("d-none");
+      document.body.classList.add("condy-chat-open");
+      if (btnOpen) btnOpen.setAttribute("aria-expanded", "true");
       
       if (isFirstOpen) {
         const greeting = "¡Hola! Soy Cóndy, tu asistente virtual y cóndor guardián en Monagua Turismo. ¿En qué te puedo orientar hoy? Puedes consultarme sobre tours, cómo funciona la página, regulaciones ambientales o pagos.";
@@ -153,9 +172,12 @@ document.addEventListener("DOMContentLoaded", function () {
         showOptions(initialOptions);
         isFirstOpen = false;
       }
+      scrollToBottom();
       setTimeout(() => input.focus(), 300);
     } else {
-      window.classList.add("d-none");
+      chatWindow.classList.add("d-none");
+      document.body.classList.remove("condy-chat-open");
+      if (btnOpen) btnOpen.setAttribute("aria-expanded", "false");
     }
   }
 
@@ -611,10 +633,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function showCustomLink(url, text, save = true) {
     const div = document.createElement('div');
-    div.className = 'mt-2 mb-2 d-flex flex-wrap gap-2 justify-content-start';
+    div.className = 'condy-message-actions mt-1 mb-1 d-flex flex-wrap gap-2 justify-content-start';
     div.innerHTML = `
       <a href="${url}" class="btn btn-sm btn-success rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-1" style="background-color: #2c6e3c; color: #fff; font-weight: 600; text-decoration: none;">
-        <i class="bi bi-box-arrow-up-right"></i> ${text}
+        <i class="bi bi-box-arrow-up-right flex-shrink-0"></i> <span>${text}</span>
       </a>
     `;
     messagesContainer.appendChild(div);
@@ -626,13 +648,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function showFallbackOption(save = true) {
     const div = document.createElement('div');
-    div.className = 'mt-2 mb-2 d-flex flex-wrap gap-2 justify-content-start';
+    div.className = 'condy-message-actions mt-1 mb-1 d-flex flex-wrap gap-2 justify-content-start';
     div.innerHTML = `
       <a href="/pqrs/" class="btn btn-sm btn-success rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-1" style="background-color: #2c6e3c; color: #fff; font-weight: 600; text-decoration: none;">
-        <i class="bi bi-pencil-square"></i> Radicar PQRS
+        <i class="bi bi-pencil-square flex-shrink-0"></i> <span>Radicar PQRS</span>
       </a>
       <a href="/mis_pqrs/" class="btn btn-sm btn-outline-success rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-1" style="border-color: #2c6e3c; color: #2c6e3c; font-weight: 600; text-decoration: none;">
-        <i class="bi bi-inbox"></i> Mis Solicitudes
+        <i class="bi bi-inbox flex-shrink-0"></i> <span>Mis Solicitudes</span>
       </a>
     `;
     messagesContainer.appendChild(div);
@@ -664,4 +686,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
     return cookieValue;
   }
-});
+}
+
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", initCondyChat);
+} else {
+  initCondyChat();
+}
+})();
