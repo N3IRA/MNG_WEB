@@ -28,6 +28,11 @@ class ActividadesForm(ModelForm):
             'estado': forms.CheckboxInput(attrs={'class': 'form-check-input', 'role': 'switch'}),
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            self.fields.pop('estado', None)
+
     def clean_nombre(self):
         nombre = str(self.cleaned_data.get('nombre', '')).strip()
 

@@ -41,6 +41,7 @@ class TemporadaForm(ModelForm):
         if not self.instance.pk:
             self.fields['fecha_inicio'].widget.attrs['min'] = limite_inicio.isoformat()
             self.fields['fecha_fin'].widget.attrs['min'] = limite_fin.isoformat()
+            self.fields.pop('estado', None)
         else:
             min_inicio = min(self.instance.fecha_inicio, limite_inicio) if self.instance.fecha_inicio else limite_inicio
             min_fin = min(self.instance.fecha_fin, limite_fin) if self.instance.fecha_fin else limite_fin
@@ -88,4 +89,3 @@ class TemporadaForm(ModelForm):
                 self.add_error('fecha_fin', "La fecha de finalización no puede ser anterior ni igual a la fecha de inicio.")
 
         return cleaned_data
-    

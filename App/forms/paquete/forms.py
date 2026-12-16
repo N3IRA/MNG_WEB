@@ -62,6 +62,15 @@ class PaqueteForm(ModelForm):
         if not self.instance.pk:
             self.fields['imagen'].required = True
             self.fields['imagen'].widget.attrs['required'] = 'required'
+            self.fields.pop('estado', None)
+        else:
+            self.fields['estado'].widget.attrs.update({
+                'hx-post': reverse_lazy('paquete_live_sync'),
+                'hx-trigger': 'change',
+                'hx-include': '#form-paquete',
+                'hx-vals': '{"origen": "estado"}',
+                'hx-swap': 'none',
+            })
 
         # Sincronización reactiva y segura en el servidor mediante HTMX
         sync_url = reverse_lazy('paquete_live_sync')
@@ -98,13 +107,6 @@ class PaqueteForm(ModelForm):
             'hx-trigger': 'input changed delay:300ms, change',
             'hx-include': '#form-paquete',
             'hx-vals': '{"origen": "punto"}',
-            'hx-swap': 'none',
-        })
-        self.fields['estado'].widget.attrs.update({
-            'hx-post': sync_url,
-            'hx-trigger': 'change',
-            'hx-include': '#form-paquete',
-            'hx-vals': '{"origen": "estado"}',
             'hx-swap': 'none',
         })
         self.fields['actividades'].widget.attrs.update({

@@ -20,6 +20,8 @@ class TarifaForm(ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            self.fields.pop('estado', None)
         self.fields['paquete'].queryset = Paquete.objects.all()
         self.fields['temporada'].queryset = Temporada.objects.all()
 

@@ -53,17 +53,18 @@ class PromocionForm(ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        hoy_str = date.today().strftime('%Y-%m-%d')
         if not self.instance or not self.instance.pk:
+            self.fields.pop('activa', None)
+            hoy_str = date.today().strftime('%Y-%m-%d')
             self.fields['fecha_inicio'].widget.attrs['min'] = hoy_str
             self.fields['fecha_fin'].widget.attrs['min'] = hoy_str
         else:
+            hoy_str = date.today().strftime('%Y-%m-%d')
             min_inicio = min(self.instance.fecha_inicio, date.today()).strftime('%Y-%m-%d') if self.instance.fecha_inicio else hoy_str
             min_fin = min(self.instance.fecha_fin, date.today()).strftime('%Y-%m-%d') if self.instance.fecha_fin else hoy_str
             self.fields['fecha_inicio'].widget.attrs['min'] = min_inicio
             self.fields['fecha_fin'].widget.attrs['min'] = min_fin
 
-        if self.instance and self.instance.pk:
             # Inicializar los paquetes asociados actuales
             paquetes_ids = self.instance.paquetepromocion_set.values_list('paquete_id', flat=True)
             self.fields['paquetes'].initial = list(paquetes_ids)
