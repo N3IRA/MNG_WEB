@@ -558,12 +558,20 @@ body:has(.menu-hamburguesa-premium.show) .offcanvas-backdrop {
 /* Ocultar botones flotantes (Condy y Accesibilidad) cuando el menú hamburguesa o el sidebar móvil están desplegados */
 body.menu-open-active #btnAccesibilidadMonagua,
 body.menu-open-active .condy-chat-widget,
+body.menu-open-active #condor-mascot-container,
+body.menu-open-active #condy-chat-window,
 body.sidebar-open #btnAccesibilidadMonagua,
 body.sidebar-open .condy-chat-widget,
+body.sidebar-open #condor-mascot-container,
+body.sidebar-open #condy-chat-window,
 html:has(.menu-hamburguesa-premium.show) #btnAccesibilidadMonagua,
 html:has(.menu-hamburguesa-premium.show) .condy-chat-widget,
+html:has(.menu-hamburguesa-premium.show) #condor-mascot-container,
+html:has(.menu-hamburguesa-premium.show) #condy-chat-window,
 body:has(.menu-hamburguesa-premium.show) #btnAccesibilidadMonagua,
-body:has(.menu-hamburguesa-premium.show) .condy-chat-widget {
+body:has(.menu-hamburguesa-premium.show) .condy-chat-widget,
+body:has(.menu-hamburguesa-premium.show) #condor-mascot-container,
+body:has(.menu-hamburguesa-premium.show) #condy-chat-window {
     z-index: 1020 !important;
     opacity: 0 !important;
     visibility: hidden !important;
@@ -1738,12 +1746,20 @@ body:has(.menu-hamburguesa-premium.show) .offcanvas-backdrop {
 /* Ocultar botones flotantes (Condy y Accesibilidad) cuando el menú hamburguesa o el sidebar móvil están desplegados */
 body.menu-open-active #btnAccesibilidadMonagua,
 body.menu-open-active .condy-chat-widget,
+body.menu-open-active #condor-mascot-container,
+body.menu-open-active #condy-chat-window,
 body.sidebar-open #btnAccesibilidadMonagua,
 body.sidebar-open .condy-chat-widget,
+body.sidebar-open #condor-mascot-container,
+body.sidebar-open #condy-chat-window,
 html:has(.menu-hamburguesa-premium.show) #btnAccesibilidadMonagua,
 html:has(.menu-hamburguesa-premium.show) .condy-chat-widget,
+html:has(.menu-hamburguesa-premium.show) #condor-mascot-container,
+html:has(.menu-hamburguesa-premium.show) #condy-chat-window,
 body:has(.menu-hamburguesa-premium.show) #btnAccesibilidadMonagua,
-body:has(.menu-hamburguesa-premium.show) .condy-chat-widget {
+body:has(.menu-hamburguesa-premium.show) .condy-chat-widget,
+body:has(.menu-hamburguesa-premium.show) #condor-mascot-container,
+body:has(.menu-hamburguesa-premium.show) #condy-chat-window {
     z-index: 1020 !important;
     opacity: 0 !important;
     visibility: hidden !important;
@@ -2918,12 +2934,20 @@ body:has(.menu-hamburguesa-premium.show) .offcanvas-backdrop {
 /* Ocultar botones flotantes (Condy y Accesibilidad) cuando el menú hamburguesa o el sidebar móvil están desplegados */
 body.menu-open-active #btnAccesibilidadMonagua,
 body.menu-open-active .condy-chat-widget,
+body.menu-open-active #condor-mascot-container,
+body.menu-open-active #condy-chat-window,
 body.sidebar-open #btnAccesibilidadMonagua,
 body.sidebar-open .condy-chat-widget,
+body.sidebar-open #condor-mascot-container,
+body.sidebar-open #condy-chat-window,
 html:has(.menu-hamburguesa-premium.show) #btnAccesibilidadMonagua,
 html:has(.menu-hamburguesa-premium.show) .condy-chat-widget,
+html:has(.menu-hamburguesa-premium.show) #condor-mascot-container,
+html:has(.menu-hamburguesa-premium.show) #condy-chat-window,
 body:has(.menu-hamburguesa-premium.show) #btnAccesibilidadMonagua,
-body:has(.menu-hamburguesa-premium.show) .condy-chat-widget {
+body:has(.menu-hamburguesa-premium.show) .condy-chat-widget,
+body:has(.menu-hamburguesa-premium.show) #condor-mascot-container,
+body:has(.menu-hamburguesa-premium.show) #condy-chat-window {
     z-index: 1020 !important;
     opacity: 0 !important;
     visibility: hidden !important;

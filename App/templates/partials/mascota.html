@@ -1,12 +1,12 @@
 {% load static %}
 {% if '/autenticacion/' not in request.path and request.resolver_match.app_name != 'autenticacion' %}
 <!-- ── Mascot: Cóndy El Cóndor ── -->
-<div id="condor-mascot-container" class="position-fixed" role="button" tabindex="0" title="Hablar con Cóndy, asistente virtual de Monagua" aria-label="Abrir asistente virtual Cóndy">
+<div id="condor-mascot-container" class="position-fixed" role="button" tabindex="0" title="Hablar con Cóndy, asistente virtual de Monagua" aria-label="Abrir asistente virtual Cóndy" aria-expanded="false" aria-controls="condy-chat-window">
     <!-- Condor Mascot Image -->
-    <div class="condor-avatar-wrapper position-relative">
-        <img id="condor-img" src="{% static 'img/mascota/condor0.webp' %}" alt="Cóndy Asistente Virtual" width="100" height="100" class="transition-all">
+    <div class="condor-avatar-wrapper position-relative d-inline-block">
+        <img id="condor-img" src="{% static 'img/mascota/condor0.webp' %}" alt="Cóndy Asistente Virtual" width="85" height="85" class="transition-all d-block">
         <!-- Label badge -->
-        <span class="position-absolute top-0 start-0 translate-middle badge rounded-pill bg-success border border-light shadow-sm">
+        <span class="condor-name-badge badge rounded-pill bg-success border border-light shadow-sm">
             Cóndy
         </span>
     </div>
@@ -14,61 +14,74 @@
 
 <!-- Ventana de Chat de Condy -->
 <div id="condy-chat-window" class="condy-chat-window shadow-lg rounded-4 overflow-hidden d-none d-flex flex-column position-fixed" role="dialog" aria-modal="false" aria-labelledby="condy-chat-title">
-        <!-- Header -->
-        <div class="condy-chat-header d-flex justify-content-between align-items-center p-3 text-white">
-          <div class="d-flex align-items-center gap-2">
-            <i class="fa-solid fa-robot fs-4"></i>
-            <h6 class="mb-0 fw-bold" id="condy-chat-title">Condy - Asistente Virtual</h6>
-          </div>
-          <div class="d-flex align-items-center gap-1">
-            <button id="condy-chat-clear" class="btn btn-sm text-white border-0 p-1" title="Reiniciar conversación" aria-label="Reiniciar conversación">
-              <i class="bi bi-arrow-clockwise fs-5"></i>
+    <!-- Header -->
+    <div class="condy-chat-header d-flex justify-content-between align-items-center p-3 text-white">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+            <i class="fa-solid fa-robot fs-5 flex-shrink-0" aria-hidden="true"></i>
+            <div class="min-w-0">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <h6 class="mb-0 fw-bold text-truncate" id="condy-chat-title">Cóndy - Asistente</h6>
+                    <span id="condy-status-badge" class="badge rounded-pill px-2 shadow-sm flex-shrink-0" style="font-size: 0.65rem; background-color: #28a745; color: #fff;">
+                        ● En línea
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div class="d-flex align-items-center gap-1 flex-shrink-0">
+            <button id="condy-chat-clear" type="button" class="btn btn-sm text-white border-0 p-1" title="Reiniciar conversación" aria-label="Reiniciar conversación">
+                <i class="bi bi-arrow-clockwise fs-5"></i>
             </button>
-            <button id="condy-chat-close" class="btn btn-sm text-white border-0 p-1" title="Cerrar asistente virtual" aria-label="Cerrar chat de asistente virtual">
-              <i class="fa-solid fa-xmark fs-5"></i>
+            <button id="condy-chat-close" type="button" class="btn btn-sm text-white border-0 p-1" title="Cerrar asistente virtual" aria-label="Cerrar chat de asistente virtual">
+                <i class="fa-solid fa-xmark fs-5"></i>
             </button>
-          </div>
-        </div>
-
-        <!-- Mensajes -->
-        <div id="condy-chat-messages" class="condy-chat-messages flex-grow-1 p-3 overflow-y-auto">
-        </div>
-
-        <!-- Sugerencias (Opciones) -->
-        <div id="condy-chat-options" class="condy-chat-options px-3 pb-2 d-none flex-wrap gap-2">
-        </div>
-
-        <!-- Input Area -->
-        <div class="condy-chat-input p-3 border-top bg-light d-flex gap-2">
-        <input type="text" id="condy-chat-input-text" class="form-control rounded-pill" placeholder="Escribe un mensaje..." title="Escribe un mensaje para Cóndy" aria-label="Mensaje para el asistente virtual">
-        <button id="condy-chat-send" class="btn rounded-circle text-white condy-send-btn d-flex align-items-center justify-content-center" title="Enviar mensaje" aria-label="Enviar mensaje al asistente" disabled>
-            <i class="fa-solid fa-paper-plane"></i>
-        </button>
         </div>
     </div>
-<script src="{% static 'js/mascota.js' %}?v=2" defer></script>
+
+    <!-- Mensajes -->
+    <div id="condy-chat-messages" class="condy-chat-messages flex-grow-1 p-3" role="log" aria-live="polite" aria-relevant="additions">
+    </div>
+
+    <!-- Sugerencias (Opciones) -->
+    <div id="condy-chat-options" class="condy-chat-options px-3 pb-2 d-none flex-wrap gap-2" role="group" aria-label="Opciones de respuesta sugeridas">
+    </div>
+
+    <!-- Input Area -->
+    <div class="condy-chat-input p-2 p-sm-3 border-top bg-light d-flex align-items-center gap-2">
+        <input type="text" id="condy-chat-input-text" class="form-control rounded-pill" placeholder="Escribe un mensaje..." title="Escribe un mensaje para Cóndy" aria-label="Mensaje para el asistente virtual">
+        <button id="condy-chat-send" type="button" class="btn rounded-circle text-white condy-send-btn d-flex align-items-center justify-content-center flex-shrink-0" title="Enviar mensaje" aria-label="Enviar mensaje al asistente" disabled>
+            <i class="fa-solid fa-paper-plane"></i>
+        </button>
+    </div>
+</div>
+<script src="{% static 'js/mascota.js' %}?v=3" defer></script>
 
 <style>
 #condor-mascot-container {
-    bottom: 25px !important;
-    right: 90px !important;
-    left: auto !important;
-    z-index: 1050 !important;
-    display: block !important;
-    visibility: visible !important;
-    opacity: 1 !important;
-    transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease !important;
+    bottom: 24px;
+    right: 24px;
+    left: auto;
+    z-index: 1050;
+    cursor: pointer;
+    transition: transform 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.condor-name-badge {
+    position: absolute;
+    top: -4px;
+    left: 0;
+    font-size: 0.7rem;
+    pointer-events: none;
 }
 
 #condor-img {
-    width: 85px !important;
-    height: 85px !important;
+    width: 82px !important;
+    height: 82px !important;
     transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
     cursor: pointer;
     filter: drop-shadow(0 8px 16px rgba(0,0,0,0.3));
 }
 #condor-img:hover {
-    transform: scale(1.15) rotate(6deg);
+    transform: scale(1.12) rotate(5deg);
 }
 .condor-bounce {
     animation: condorBounce 2.5s infinite ease-in-out;
@@ -79,29 +92,38 @@
 }
 
 #condy-chat-window {
-    bottom: 120px;
-    right: 25px;
-    z-index: 1060;
+    bottom: 118px;
+    right: 24px;
+    left: auto;
+    z-index: 1065;
 }
 
 @media (max-width: 576px) {
     #condor-mascot-container {
-        bottom: 20px !important;
-        right: 80px !important;
-        left: auto !important;
+        bottom: 16px;
+        right: 16px;
     }
     #condor-img {
-        width: 65px !important;
-        height: 65px !important;
+        width: 64px !important;
+        height: 64px !important;
+    }
+    body.condy-chat-open #condor-mascot-container {
+        opacity: 0 !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
     }
     #condy-chat-window {
-        bottom: 0 !important;
-        right: 0 !important;
-        width: 100vw !important;
-        height: 100dvh !important;
-        max-height: 100dvh !important;
-        border-radius: 0 !important;
-        border: none !important;
+        left: 12px !important;
+        right: 12px !important;
+        bottom: 12px !important;
+        top: auto !important;
+        width: auto !important;
+        max-width: none !important;
+        height: min(500px, calc(100vh - 24px)) !important;
+        height: min(500px, calc(100dvh - 24px)) !important;
+        max-height: calc(100vh - 24px) !important;
+        max-height: calc(100dvh - 24px) !important;
+        border-radius: 16px !important;
     }
 }
 </style>

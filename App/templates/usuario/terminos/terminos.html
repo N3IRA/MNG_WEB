@@ -16,19 +16,39 @@
     animation: float 4s ease-in-out infinite;
     filter: drop-shadow(0 15px 25px rgba(0,0,0,0.2));
   }
-  .chat-bubble {
-    position: absolute;
-    top: 10px;
-    left: -140px;
-    width: 160px;
+  .terminos-condy-hero {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    max-width: 100%;
+  }
+  .terminos-condy-bubble {
+    position: relative;
+    max-width: 220px;
+    width: max-content;
     background: #fff;
     border-radius: 1rem;
-    border-bottom-right-radius: 0;
-    padding: 0.75rem 1.25rem;
+    border-bottom-right-radius: 0.25rem;
+    padding: 0.75rem 1.15rem;
     box-shadow: 0 10px 20px rgba(0,0,0,0.15);
     border: 2px solid #198754;
     z-index: 2;
-    animation: fadeIn 1s ease-out;
+    text-align: left;
+    word-wrap: break-word;
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 1200px) {
+    .terminos-condy-hero {
+      display: inline-block;
+    }
+    .terminos-condy-bubble {
+      position: absolute;
+      top: 10px;
+      left: -155px;
+      width: 175px;
+      border-bottom-right-radius: 0;
+    }
   }
   .nav-pills-custom .nav-link {
     color: #6c757d;
@@ -77,8 +97,8 @@
       </div>
       
       <div class="col-lg-5 position-relative text-center d-none d-md-block">
-        <div class="position-relative d-inline-block mt-4">
-            <div class="chat-bubble">
+        <div class="position-relative terminos-condy-hero mt-4">
+            <div class="terminos-condy-bubble">
                 <p class="mb-0 fw-bold text-dark small"><span class="text-success fs-5">¡Hola! Soy Condy.</span> <br> Siempre es bueno leer la <br>letra pequeña. 👇</p>
             </div>
             <img src="{% static 'img/mascota/condor1.webp' %}" alt="Condy - Mascota de Monagua" class="img-fluid condy-mascot" style="max-height: 260px;">
