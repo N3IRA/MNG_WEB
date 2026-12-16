@@ -184,73 +184,110 @@
 
 <!-- Modales de Detalle para cada Notificación -->
 {% for noti in notificaciones_globales %}
-<div class="modal fade" id="modalDetalleNoti{{ noti.id }}" tabindex="-1" aria-hidden="true">
+<div class="modal fade modal-detalle-notificacion" id="modalDetalleNoti{{ noti.id }}" tabindex="-1" aria-labelledby="modalDetalleNotiLabel{{ noti.id }}" aria-hidden="true" style="z-index: 1085 !important;">
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable mx-3 mx-sm-auto">
-        <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-content rounded-4 border-0 shadow-lg bg-white text-dark">
             
-            <div class="modal-header bg-success text-white">
-                <h6 class="modal-title fw-bold">
-                    <i class="bi bi-bell me-2"></i>Notificación #{{ noti.id }}
+            <div class="modal-header bg-success text-white border-0 py-3 px-4">
+                <h6 class="modal-title fw-bold mb-0 d-flex align-items-center text-white" id="modalDetalleNotiLabel{{ noti.id }}">
+                    <i class="bi bi-bell-fill me-2 text-white"></i>Notificación #{{ noti.id }}
                 </h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close btn-close-white shadow-none" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
-            <div class="modal-body p-3 p-sm-4">
-                <table class="table table-sm table-borderless mb-0">
-                    <tbody>
-                        <tr>
-                            <td class="fw-bold text-muted" style="width: 38%;">Tipo:</td>
-                            <td><span class="badge bg-success bg-opacity-10 text-success fw-bold text-uppercase">{{ noti.tipo }}</span></td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Prioridad:</td>
-                            <td>
-                                {% if noti.prioridad == 'alta' %}
-                                    <span class="badge bg-danger text-white text-uppercase">Alta</span>
-                                {% elif noti.prioridad == 'media' %}
-                                    <span class="badge bg-warning text-dark text-uppercase">Media</span>
-                                {% else %}
-                                    <span class="badge bg-info text-white text-uppercase">Baja</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Estado:</td>
-                            <td>
-                                {% if noti.leido %}
-                                    <span class="badge bg-secondary text-white">Leído</span>
-                                {% else %}
-                                    <span class="badge bg-success text-white">No Leído</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Usuario:</td>
-                            <td class="text-dark">{{ noti.usuario.get_full_name|default:noti.usuario.username }}</td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Reserva Vinculada:</td>
-                            <td>
-                                {% if noti.reserva %}
-                                    <span class="fw-bold text-dark">Reserva #{{ noti.reserva.id }}</span>
-                                {% else %}
-                                    <span class="text-muted">—</span>
-                                {% endif %}
-                            </td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted">Fecha de Creación:</td>
-                            <td class="text-dark small">{{ noti.fecha_creacion|date:"d/m/Y \a \l\a\s H:i:s" }}</td>
-                        </tr>
-                        <tr>
-                            <td class="fw-bold text-muted align-top">Mensaje:</td>
-                            <td class="text-dark fw-normal" style="color: #000000 !important;">{{ noti.mensaje }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <div class="modal-body p-3 p-sm-4 bg-white">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3 pb-3 border-bottom">
+                    <span class="badge bg-success bg-opacity-10 text-success fw-bold text-uppercase px-3 py-2 rounded-pill">
+                        <i class="bi bi-tag-fill me-1"></i>{{ noti.tipo|default:"Sistema" }}
+                    </span>
+                    {% if noti.prioridad == 'alta' %}
+                        <span class="badge bg-danger text-white text-uppercase px-3 py-2 rounded-pill">Prioridad Alta</span>
+                    {% elif noti.prioridad == 'media' %}
+                        <span class="badge bg-warning text-dark text-uppercase px-3 py-2 rounded-pill">Prioridad Media</span>
+                    {% else %}
+                        <span class="badge bg-info text-white text-uppercase px-3 py-2 rounded-pill">Prioridad Baja</span>
+                    {% endif %}
+                    {% if noti.leido %}
+                        <span class="badge bg-secondary text-white px-3 py-2 rounded-pill ms-auto">Leído</span>
+                    {% else %}
+                        <span class="badge bg-success text-white px-3 py-2 rounded-pill ms-auto">No leído</span>
+                    {% endif %}
+                </div>
+
+                <div class="p-3 rounded-3 bg-light border mb-3">
+                    <div class="small fw-bold text-muted text-uppercase mb-1" style="font-size: 0.72rem; letter-spacing: 0.04em;">
+                        <i class="bi bi-chat-left-text me-1 text-success"></i>Mensaje
+                    </div>
+                    <p class="mb-0 text-dark fw-normal lh-base" style="color: #111827 !important; word-break: break-word;">
+                        {{ noti.mensaje }}
+                    </p>
+                </div>
+
+                <div class="list-group list-group-flush small">
+                    <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center gap-2 bg-transparent">
+                        <span class="fw-semibold text-muted"><i class="bi bi-person-circle me-1 text-success"></i>Usuario:</span>
+                        <span class="text-dark fw-medium text-end text-break">{{ noti.usuario.get_full_name|default:noti.usuario.username }}</span>
+                    </div>
+                    <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center gap-2 bg-transparent">
+                        <span class="fw-semibold text-muted"><i class="bi bi-journal-check me-1 text-success"></i>Reserva vinculada:</span>
+                        <span class="text-dark fw-medium text-end">
+                            {% if noti.reserva %}
+                                <span class="fw-bold text-success">Reserva #{{ noti.reserva.id }}</span>
+                            {% else %}
+                                <span class="text-muted">Sin reserva asociada</span>
+                            {% endif %}
+                        </span>
+                    </div>
+                    <div class="list-group-item px-0 py-2 d-flex justify-content-between align-items-center gap-2 bg-transparent border-bottom-0">
+                        <span class="fw-semibold text-muted"><i class="bi bi-clock me-1 text-success"></i>Fecha de creación:</span>
+                        <span class="text-dark fw-medium text-end">{{ noti.fecha_creacion|date:"d/m/Y \a \l\a\s H:i:s" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-top bg-light px-3 px-sm-4 py-2.5 d-flex justify-content-between align-items-center gap-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-pill px-3 fw-semibold" data-bs-dismiss="modal">
+                    Cerrar
+                </button>
+                <a href="{% url 'marcar_notificacion_leida' noti.id %}?next={{ noti.get_destino_url|urlencode }}"
+                   class="btn btn-success btn-sm rounded-pill px-3 fw-semibold text-white d-inline-flex align-items-center gap-1 shadow-sm">
+                    <span>Ir al detalle</span>
+                    <i class="bi bi-arrow-right-circle"></i>
+                </a>
             </div>
 
         </div>
     </div>
 </div>
 {% endfor %}
+
+<script>
+(function () {
+    function moverModalesNotificacionesAlBody() {
+        document.querySelectorAll('.modal-detalle-notificacion').forEach(function (modalEl) {
+            if (modalEl.parentElement !== document.body) {
+                document.body.appendChild(modalEl);
+            }
+            if (!modalEl.dataset.notiModalBound) {
+                modalEl.dataset.notiModalBound = 'true';
+                modalEl.addEventListener('show.bs.modal', function () {
+                    modalEl.style.setProperty('z-index', '1085', 'important');
+                    setTimeout(function () {
+                        var backdrops = document.querySelectorAll('.modal-backdrop');
+                        if (backdrops.length > 0) {
+                            backdrops[backdrops.length - 1].style.setProperty('z-index', '1080', 'important');
+                        }
+                    }, 10);
+                });
+            }
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', moverModalesNotificacionesAlBody);
+    } else {
+        moverModalesNotificacionesAlBody();
+    }
+    document.addEventListener('htmx:afterSwap', moverModalesNotificacionesAlBody);
+})();
+</script>
